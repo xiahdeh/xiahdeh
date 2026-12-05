@@ -1,0 +1,12 @@
+includes:
+    - vendor/larastan/larastan/extension.neon
+
+parameters:
+    paths:
+        - app
+        - modules
+    excludePaths:
+        - modules/*/Tests/*
+    level: 5
+    # Blade/Livewire dynamic properties and Filament magic are covered by the tests, not by static analysis.
+    ignoreErrors: []

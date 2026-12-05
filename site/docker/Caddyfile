@@ -1,0 +1,28 @@
+{
+	# TLS is terminated by the reverse proxy in front (Caddy, Traefik, Coolify...).
+	auto_https off
+	frankenphp
+	order php_server before file_server
+}
+
+{$SERVER_NAME::8080} {
+	root * /app/public
+	encode zstd br gzip
+
+	header {
+		-Server
+		-X-Powered-By
+		# The whole application is private: never indexed (also files served from disk).
+		X-Robots-Tag "noindex, nofollow"
+	}
+
+	# Published assets are fingerprinted by ?v=<mtime>: cache them for a long time.
+	@assets path /modules/* /vendor/* /css/* /js/* /fonts/*
+	header @assets Cache-Control "public, max-age=31536000, immutable"
+
+	# Nothing private is ever served from disk: files go through controllers.
+	@hidden path /.env* /.git* /storage/* /vendor/composer/*
+	respond @hidden 404
+
+	php_server
+}

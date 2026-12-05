@@ -1,0 +1,118 @@
+/*
+ * Design tokens of the XIAHDEH charter.
+ * Only tokens live here: no component may hard-code a colour, size or font.
+ * To apply a new brand charter, change the values below (nothing else).
+ * 1rem = 10px (html font-size 62.5%).
+ */
+
+/* DM Sans, the font of www.xiahdeh.com (same variable file) */
+@font-face {
+    font-family: "DM Sans";
+    src: url("fonts/dm-sans.woff2") format("woff2");
+    font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+:root {
+    /* Colours (names kept from the component library; values = the charter of www.xiahdeh.com:
+       primary #117db0, secondary #90d4f4, tertiary #e6e6dc, black #000, page background #f2f7ff).
+       --gray-color is a neutral grey for secondary text and borders, not the charter's pale blue (that one is the page background). */
+    --black-color: #000000;
+    --black-color-alt: #212121;
+    --white-color: #ffffff;
+    --white-color-alt: #f2f7ff;
+    --gray-color: #64748b;
+    --gray-color-alt: #cbd5e1;
+    --primary-color: #117db0;
+    --primary-color-alt: rgba(17, 125, 176, 0.5);
+    --secondary-color: #90d4f4;
+    --secondary-color-alt: rgba(144, 212, 244, 0.5);
+    --tertiary-color: #e6e6dc;
+    --green-color: #15803d;
+    --green-color-alt: #e7f5ec;
+    --red-color: #b91c1c;
+    --red-color-alt: #fde8e8;
+    --orange-color: #a16207;
+    --orange-color-alt: #fef3c7;
+
+    /* Grades A to F, shown in hexagon badges. White text stays readable (>= 4.5:1) on each. */
+    --grade-a: #15803d;
+    --grade-b: #4d7c0f;
+    --grade-c: #a16207;
+    --grade-d: #c2410c;
+    --grade-e: #b91c1c;
+    --grade-f: #7f1d1d;
+    --grade-g: #450a0a;   /* EcoIndex only (A to G) */
+    --grade-na: #64748b;
+
+    /* Derived (never new hues): hairlines, tints, shadows */
+    /* Secondary TEXT: the brand grey darkened to reach 4.5:1 on the page background (WCAG AA). Borders and fills keep --gray-color. */
+    --gray-text: color-mix(in srgb, var(--gray-color) 84%, var(--black-color));
+    --line-color: color-mix(in srgb, var(--gray-color-alt) 65%, transparent);
+    --primary-tint: color-mix(in srgb, var(--primary-color) 10%, var(--white-color));
+    --primary-dark: color-mix(in srgb, var(--primary-color) 85%, var(--black-color));
+    /* Quality score and progress chart: the brand blue for the overall quality; each pillar has a base colour, the pillar itself
+       takes its darkest shade and its two sub-pillars the base colour and a lighter one, so the three stand out from each other. */
+    --chart-quality: var(--primary-color);
+    --pillar-responsibility: #11b044;
+    --pillar-performance: #b04411;
+    --pillar-security: #b0117d;
+    --chart-responsibility: color-mix(in srgb, var(--pillar-responsibility) 62%, var(--black-color));
+    --chart-accessibility: var(--pillar-responsibility);
+    --chart-sobriety: color-mix(in srgb, var(--pillar-responsibility) 55%, var(--white-color));
+    --chart-performance: color-mix(in srgb, var(--pillar-performance) 62%, var(--black-color));
+    --chart-efficiency: var(--pillar-performance);
+    --chart-visibility: color-mix(in srgb, var(--pillar-performance) 55%, var(--white-color));
+    --chart-security: color-mix(in srgb, var(--pillar-security) 62%, var(--black-color));
+    --chart-stability: var(--pillar-security);
+    --chart-conformity: color-mix(in srgb, var(--pillar-security) 55%, var(--white-color));
+    --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 14px rgba(15, 23, 42, 0.06);
+    --shadow-2: 0 10px 34px rgba(15, 23, 42, 0.14);
+
+    /* Text sizes */
+    --text-size-100: 100%;
+    --text-size-95: 95%;
+    --text-size-90: 90%;
+    --text-size-80: 80%;
+    --text-size-75: 75%;
+
+    /* Spacing */
+    --spacer-0: 0;
+    --spacer-0-25: 0.25rem;
+    --spacer-0-50: 0.5rem;
+    --spacer-0-75: 0.75rem;
+    --spacer-1: 1rem;
+    --spacer-1-25: 1.25rem;
+    --spacer-1-50: 1.5rem;
+    --spacer-2: 2rem;
+    --spacer-2-50: 2.5rem;
+    --spacer-3: 3rem;
+    --spacer-4: 4rem;
+    --spacer-5: 5rem;
+
+    /* Radius */
+    --border-radius-0: 0;
+    --border-radius-0-50: 0.5rem;
+    --border-radius-0-80: 0.8rem;   /* the 8px of the charter */
+--border-radius-1: 1rem;
+    --border-radius-1-50: 1.5rem;
+    --border-radius-2: 2rem;
+    --border-radius-2-50: 2.5rem;
+    --border-radius-3: 3rem;
+    --border-radius-full: 999px;
+/* THE radius of the interface: fields, buttons, menus, cards, tags. Tabs (segmented) and round shapes (badges, switches, bars) keep their own. */
+--radius: var(--border-radius-0-80);
+
+    /* Typography: one family, titles are just heavier */
+    --font-body: "DM Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+    --font-title: var(--font-body);
+
+    /* App shell */
+    --topbar-height: 6.4rem;
+    --tabbar-height: 6.2rem;
+    --edge: var(--spacer-1-50);   /* distance from the screen edge to the content, on phones and tablets: header, pages, menu, panes */
+    --page-max: none;   /* every screen uses the full width next to the side menu */
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+}

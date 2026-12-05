@@ -1,0 +1,297 @@
+/*
+ * App shell. Desktop (>= 992px): a side menu that collapses to an icon rail (the report CAR-020 asked for no permanent
+ * sidebar: it is collapsible and remembered, to confirm with the client). Tablet: a slim top bar. Phones: a bottom tab bar.
+ */
+
+.topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    padding-top: var(--safe-top);
+    background: color-mix(in srgb, var(--white-color) 88%, transparent);
+    backdrop-filter: saturate(1.4) blur(12px);
+    border-bottom: 1px solid var(--line-color);
+}
+/* backdrop-filter would make the bar the reference of fixed children: the "leave" dialog would be clipped inside it. */
+.topbar__inner {
+    /* The bar adapts to the room it really has (container query), not to a guessed screen size. */
+    container: topbar / inline-size;
+    display: flex;
+    align-items: center;
+    gap: var(--spacer-2);
+    height: var(--topbar-height);
+    max-width: var(--page-max);
+    margin: 0 auto;
+    padding: 0 var(--spacer-2);
+}
+.brand { display: inline-flex; align-items: center; flex: none; }
+.brand img { height: 4rem; width: auto; }
+
+.mainnav { display: flex; gap: var(--spacer-0-25); margin-right: auto; }
+.mainnav a {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--spacer-0-75);
+    padding: var(--spacer-0-75) var(--spacer-1-50);
+    border-radius: var(--border-radius-full);
+    color: var(--black-color);
+    font-weight: 500;
+    text-decoration: none;
+    white-space: nowrap;
+    transition: background 0.15s;
+}
+.mainnav a:hover { background: var(--tertiary-color); }
+.mainnav a.is-active { background: var(--white-color); color: var(--primary-color); font-weight: 700; box-shadow: var(--shadow-1); }
+.mainnav .icon { width: 1.9rem; height: 1.9rem; }
+
+.topbar__actions { display: flex; align-items: center; gap: var(--spacer-1-25); margin-left: auto; }
+.mainnav + .topbar__actions { margin-left: 0; }
+
+.counter {
+    position: absolute;
+    top: -0.4rem;
+    right: -0.4rem;
+    min-width: 2rem;
+    height: 2rem;
+    padding: 0 0.5rem;
+    border-radius: var(--border-radius-full);
+    background: var(--primary-color);
+    color: var(--white-color);
+    font-size: 1.1rem;
+    font-weight: 700;
+    line-height: 2rem;
+    text-align: center;
+}
+.icon-btn--counter { position: relative; }
+
+.page {
+    max-width: var(--page-max);
+    margin: 0 auto;
+    padding: var(--spacer-3) var(--spacer-2) var(--spacer-5);
+    display: grid;
+    gap: var(--spacer-1-50);
+    grid-template-columns: minmax(0, 1fr);
+    align-content: start;
+}
+.page--narrow { max-width: none; }
+.page--auth { max-width: 56rem; padding-top: var(--spacer-4); }
+.page__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacer-1-50); }
+.page__title { display: grid; gap: var(--spacer-0-25); }
+.page__subtitle { color: var(--gray-text); }
+.backlink { display: inline-flex; align-items: center; gap: var(--spacer-0-50); color: var(--gray-text); font-weight: 500; }
+.backlink .icon { width: 1.6rem; height: 1.6rem; }
+
+.stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacer-1-50); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacer-1); }
+.row--between { justify-content: space-between; }
+
+/* Bottom tab bar (phones). Persisted across wire:navigate so it never flickers. */
+.tabbar { display: none; }
+
+/* Not enough room for the labels: icons only (each link keeps its title and aria-label). */
+@container topbar (max-width: 1239px) {
+    .mainnav a span { display: none; }
+    .mainnav a { padding: var(--spacer-0-75) var(--spacer-1); }
+}
+
+@media (max-width: 991px) {
+    .mainnav a span { display: none; }
+    .mainnav a { padding: var(--spacer-0-75) var(--spacer-1); }
+    /* the same margin from the screen edge everywhere: header, page, menu */
+    .topbar__inner { padding-inline: var(--edge); }
+    .page { padding-inline: var(--edge); }
+    /* the same logo in the header and in the full-screen menu */
+    .topbar .brand img, .sidenav .brand img { height: 3.2rem; width: auto; max-width: 100%; object-fit: contain; }
+}
+
+@media (max-width: 767px) {
+    /* the header and the bottom bar are the same height */
+    :root { --topbar-height: 6rem; --tabbar-height: 6rem; }
+    .topbar__inner { padding: 0 var(--spacer-1-50); gap: var(--spacer-1); }
+    .mainnav { display: none; }
+    .topbar__actions .btn--create { display: none; }
+    .page { padding: var(--spacer-2) var(--spacer-1-50) calc(var(--tabbar-height) + var(--spacer-3)); }
+    .tabbar {
+        position: fixed;
+        z-index: 55;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: grid;
+        grid-auto-flow: column;
+        grid-auto-columns: 1fr;
+        height: calc(var(--tabbar-height) + var(--safe-bottom));
+        padding-bottom: var(--safe-bottom);
+        /* Opaque and with its own compositing layer: Firefox/Chrome on Android resize the viewport while their address bar
+           slides, and a translucent blurred fixed bar jumps or flickers during that (backdrop-filter is repainted each frame). */
+        background: var(--white-color);
+        border-top: 1px solid var(--line-color);
+        transform: translateZ(0);
+        will-change: transform;
+        contain: layout paint;
+    }
+    .tabbar a {
+        display: grid;
+        justify-items: center;
+        align-content: center;
+        gap: 0.2rem;
+        color: var(--gray-text);
+        font-size: 1.1rem;
+        font-weight: 600;
+        text-decoration: none;
+        position: relative;
+    }
+    .tabbar a { white-space: nowrap; }
+    .tabbar a .icon { width: 2.4rem; height: 2.4rem; }
+    .tabbar a.is-active { color: var(--primary-color); }
+    .tabbar .tabbar__create {
+        color: var(--white-color);
+    }
+    .tabbar .tabbar__create span.fab {
+        display: grid;
+        place-items: center;
+        width: 4.8rem;
+        height: 4.8rem;
+        border-radius: 50%;
+        background: var(--primary-color);
+        box-shadow: var(--shadow-2);
+    }
+}
+
+@media (max-width: 478px) {
+    .page { padding-inline: var(--edge); }
+    .card { padding: var(--spacer-1-50); }
+}
+
+/* Auth screens */
+.auth-card { display: grid; gap: var(--spacer-2); }
+.auth-head { display: grid; gap: var(--spacer-1); justify-items: center; text-align: center; }
+.auth-head img { height: 6.4rem; width: auto; }
+.auth-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--spacer-1); font-size: var(--text-size-90); }
+
+/* ---------- Side menu (desktop >= 992px): collapsible to an icon rail, remembered per browser ---------- */
+:root { --side-w: 26rem; }
+html[data-sidenav="collapsed"] { --side-w: 8rem; }
+.sidenav { display: none; }
+.navbadge { min-width: 2.2rem; height: 2.2rem; padding: 0 0.6rem; border-radius: var(--border-radius-full); background: var(--primary-color); color: var(--white-color); font-size: 1.1rem; font-weight: 700; line-height: 2.2rem; text-align: center; }
+.navbadge-slot { margin-left: auto; display: inline-flex; }
+
+@media (min-width: 992px) {
+    body.has-sidenav { padding-left: var(--side-w); transition: padding-left 0.2s ease; }
+    body.has-sidenav .topbar { display: none; }
+    .sidenav {
+        position: fixed; z-index: 60; top: 0; bottom: 0; left: 0; width: var(--side-w);
+        display: flex; flex-direction: column; gap: var(--spacer-1-50);
+        padding: var(--spacer-1-50) var(--spacer-1-25);
+        background: var(--white-color); border-right: 1px solid var(--line-color);
+        transition: width 0.2s ease;
+    }
+    .sidenav__head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacer-1); padding: 0 var(--spacer-0-50); min-height: 4.8rem; }
+    .brand__mark { display: none; width: 3.6rem; height: 3.6rem; }
+    .sidenav .brand img { height: 4rem; width: auto; }
+    .sidenav__toggle .icon { transition: transform 0.2s; }
+    .sidenav__nav { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    .sidenav__nav ul { display: grid; gap: 0.4rem; }
+    .sidenav__nav a {
+        position: relative; display: flex; align-items: center; gap: var(--spacer-1-25);
+        padding: var(--spacer-1) var(--spacer-1-25); border-radius: var(--radius);
+        color: var(--black-color); font-weight: 500; text-decoration: none; transition: background 0.15s;
+    }
+    .sidenav__nav a:hover { background: var(--tertiary-color); }
+    .sidenav__nav a.is-active { background: var(--primary-tint); color: var(--primary-dark); font-weight: 700; }
+    .sidenav__nav a .icon { width: 2.2rem; height: 2.2rem; flex: none; }
+    .sidenav__foot { display: grid; gap: var(--spacer-1); padding-top: var(--spacer-1); border-top: 1px solid var(--line-color); }
+    .sidenav__create { justify-content: center; }
+    .avatar-btn--side { width: 100%; padding: var(--spacer-0-75); border-radius: var(--radius); }
+    .avatar-btn--side:hover { background: var(--tertiary-color); }
+    .avatar-btn__who { display: grid; min-width: 0; flex: 1; line-height: 1.3; }
+    .avatar-btn__who strong, .avatar-btn__who small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .avatar-btn__who small { color: var(--gray-text); }
+    .avatar-btn__chevron { width: 1.8rem; height: 1.8rem; color: var(--gray-text); flex: none; }
+    .dropdown--side .dropdown__panel { top: auto; bottom: 0; left: calc(100% + var(--spacer-1)); right: auto; }
+
+    /* collapsed: icons only, every label stays for screen readers and in the tooltip */
+    html[data-sidenav="collapsed"] .brand__full { display: none; }
+    html[data-sidenav="collapsed"] .brand__mark { display: block; }
+    html[data-sidenav="collapsed"] .sidenav__head { flex-direction: column; padding: 0; }
+    html[data-sidenav="collapsed"] .sidenav__toggle .icon { transform: rotate(180deg); }
+    html[data-sidenav="collapsed"] .sidenav__label,
+    html[data-sidenav="collapsed"] .avatar-btn__who,
+    html[data-sidenav="collapsed"] .avatar-btn__chevron { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+    html[data-sidenav="collapsed"] .sidenav__nav a { justify-content: center; padding: var(--spacer-1); }
+    html[data-sidenav="collapsed"] .navbadge-slot { position: absolute; top: 0.2rem; right: 0.2rem; margin: 0; }
+    html[data-sidenav="collapsed"] .navbadge { min-width: 1.6rem; height: 1.6rem; line-height: 1.6rem; font-size: 1rem; padding: 0 0.4rem; }
+    /* collapsed: the "+" is a circle, the same size as the avatar under it */
+    html[data-sidenav="collapsed"] .sidenav__create { width: 4rem; min-height: 4rem; height: 4rem; padding: 0; border-radius: 50%; justify-self: center; }
+    html[data-sidenav="collapsed"] .avatar-btn--side { justify-content: center; }
+}
+
+/* Copyright on the left, version (date of the last change) on the right, very small, under the account block */
+.sidenav__legal { display: flex; justify-content: space-between; gap: var(--spacer-1); margin: 0; padding: var(--spacer-1) var(--spacer-0-75) 0; border-top: 1px solid var(--line-color); color: var(--gray-text); font-size: 1.1rem; line-height: 1.4; }
+html[data-sidenav="collapsed"] .sidenav__legal { display: none; }
+
+/* Tabs of a page filled by modules (Settings, Administration): swipe sideways when they do not fit */
+.segmented--tabs { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
+.segmented--tabs::-webkit-scrollbar { display: none; }
+.avatar-btn { display: inline-flex; align-items: center; gap: var(--spacer-1); border: 0; background: none; padding: 0; text-align: left; }
+.dropdown__who { padding: var(--spacer-0-75) var(--spacer-1-25) var(--spacer-1); }
+
+/* ---------- Under 992px: burger + full-screen menu, notifications over the whole page, client mode in the header ---------- */
+.topbar__burger, .sidenav__close { display: none; }
+@media (max-width: 991px) {
+    /* no blur on the bar: a blurred parent would become the frame of the fixed panels inside it */
+    /* white, like the bottom bar and the cards: the header is clearly separated from the beige page */
+    .topbar { backdrop-filter: none; background: var(--white-color); }
+    .topbar__burger { display: inline-grid; flex: none; }
+    .topbar__inner { gap: var(--spacer-1); }
+    .mainnav + .topbar__actions, .topbar__actions { margin-left: auto; }
+    .mainnav, .topbar__account, .topbar__actions .btn--create, .topbar__messages { display: none; }
+
+    .sidenav {
+        position: fixed; z-index: 80; inset: 0; display: none; flex-direction: column; gap: var(--spacer-1-50);
+        padding: var(--safe-top) var(--edge) calc(var(--safe-bottom) + var(--spacer-1-50));
+        background: var(--white-color); overflow: hidden;
+    }
+    .sidenav.is-open { display: flex; animation: fade-in 0.15s ease-out; }
+    .sidenav__head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacer-1); height: var(--topbar-height); flex: none; }
+    /* The close button sits exactly where the burger is (same size, same place) */
+    .sidenav .sidenav__close { display: inline-grid; width: 4.4rem; height: 4.4rem; }
+    .sidenav__toggle { display: none; }
+    .brand__mark { display: none; }
+    .sidenav__nav { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+    .sidenav__nav ul { display: grid; gap: 0.4rem; }
+    .sidenav__nav a { position: relative; display: flex; align-items: center; gap: var(--spacer-1-50); padding: var(--spacer-1-25) var(--spacer-1-50); border-radius: var(--radius); color: var(--black-color); font-size: 1.7rem; font-weight: 500; text-decoration: none; }
+    .sidenav__nav a.is-active { background: var(--primary-tint); color: var(--primary-dark); font-weight: 700; }
+    .sidenav__nav a .icon { width: 2.4rem; height: 2.4rem; flex: none; }
+    .sidenav__foot { display: grid; gap: var(--spacer-1); padding-top: var(--spacer-1-50); border-top: 1px solid var(--line-color); }
+    .sidenav__create { justify-content: center; }
+    .avatar-btn--side { width: 100%; padding: var(--spacer-0-75); border-radius: var(--radius); }
+    .avatar-btn__who { display: grid; min-width: 0; flex: 1; line-height: 1.3; }
+    .avatar-btn__who small { color: var(--gray-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .avatar-btn__chevron { width: 1.8rem; height: 1.8rem; color: var(--gray-text); flex: none; }
+    .dropdown--side .dropdown__panel { top: auto; bottom: calc(100% + var(--spacer-1)); left: 0; right: 0; min-width: 0; }
+
+    /* the bell opens over the page, from under the header down to the tab bar */
+    .topbar .notif-panel {
+        position: fixed; top: calc(var(--topbar-height) + var(--safe-top)); left: 0; right: 0; bottom: 0; width: auto; max-height: none;
+        border: 0; border-radius: 0; box-shadow: none; overflow-y: auto; z-index: 70;
+    }
+
+    .page .client-toggle--page { display: none; }
+}
+/* Narrow phones (down to 300px): the header must hold the logo and three round buttons */
+@media (max-width: 478px) {
+    .topbar__inner { padding: 0 var(--edge); gap: var(--spacer-0-50); }
+    .topbar__inner .brand { min-width: 0; flex: 0 1 auto; }
+    .topbar__actions { gap: var(--spacer-1-25); }
+    .topbar .icon-btn, .sidenav .sidenav__close { width: 4rem; height: 4rem; }
+    .tabbar a { min-width: 0; font-size: 1rem; letter-spacing: -0.01em; }
+    /* A long label wraps instead of pushing the page wider than the screen */
+    .btn { white-space: normal; text-align: center; line-height: 1.25; padding-top: 0.8rem; padding-bottom: 0.8rem; max-width: 100%; }
+}
+@media (max-width: 767px) {
+    .topbar .notif-panel { bottom: calc(var(--tabbar-height) + var(--safe-bottom)); }
+    /* unread counter on the Messages icon of the tab bar */
+    .tabbar a .navbadge-slot { position: absolute; top: 0.6rem; left: calc(50% + 0.6rem); margin: 0; }
+    .tabbar a .navbadge { min-width: 1.8rem; height: 1.8rem; line-height: 1.8rem; font-size: 1rem; padding: 0 0.4rem; }
+}

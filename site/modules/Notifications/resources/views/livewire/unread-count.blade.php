@@ -1,0 +1,1 @@
+<span class="navbadge-slot" wire:poll.30s.visible>@if ($unread)<span class="navbadge" aria-hidden="true">{{ $unread > 99 ? '99+' : $unread }}</span><span class="sr-only">{{ trans_choice(':count unread notification|:count unread notifications', $unread) }}</span>@endif</span>

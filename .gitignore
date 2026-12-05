@@ -1,0 +1,21 @@
+# Racine du dépôt. Le site a son propre site/.gitignore (vendor, .env, dist…).
+
+# Anciennes versions et références (lecture seule, restent sur cet ordinateur)
+/BACKUP
+
+# Notes personnelles
+/notes
+
+# Moteur : secrets, dépendances, données de scan
+/api/.env
+/api/node_modules
+/api/data
+
+# Fichiers locaux de l'éditeur et de l'assistant
+.claude
+.idea
+.vscode
+.fleet
+Thumbs.db
+.DS_Store
+*.log

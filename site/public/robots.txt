@@ -1,0 +1,3 @@
+# The application is private: nothing is to be indexed (the marketing site is on www).
+User-agent: *
+Disallow: /

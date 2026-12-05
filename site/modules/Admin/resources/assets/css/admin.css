@@ -1,0 +1,34 @@
+/* Administration > System, Backup and restore */
+
+/* The blocks of the System card: the release and the actions, each closed by a thin line before the folds */
+.sysblock { padding-bottom: var(--spacer-1-50); border-bottom: 1px solid var(--line-color); }
+.sysblock + .sysblock { margin-top: var(--spacer-1-50); }
+.sysblock + .fold, .sysblock + div > .fold:first-child { margin-top: var(--spacer-1-50); }
+.sysblock__line { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--spacer-1); }
+.sysblock__line .field { flex: 1 1 auto; min-width: 0; }
+/* The pills and the buttons of one line are the same height (small buttons are 3.6rem) */
+.sysblock__line .pill span { min-height: 3.6rem; }
+
+.backupfav { width: 1.8rem; height: 1.8rem; margin-right: var(--spacer-0-50); color: var(--primary-color); vertical-align: -0.25rem; }
+
+/* The three kinds of backup, ONE line each: on / off + name + last copy, frequency, number of copies, button.
+   Under 768 px the name takes a line of its own and the three controls share the next one (a 300 px phone has no room for more). */
+.backupkinds { display: grid; gap: var(--spacer-1); }
+/* Copy outside the server: icon, text, button; the button goes under the text on a narrow screen */
+.backupoutside { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacer-0-75) var(--spacer-1); padding: var(--spacer-1) var(--spacer-1-50); border: 1px solid var(--line-color); border-radius: var(--border-radius-1-50); background: var(--tertiary-color); }
+.backupoutside > span { flex: 1 1 18rem; min-width: 0; }
+.backupkind { display: grid; grid-template-columns: minmax(0, 1fr) 20rem 14rem auto; align-items: center; gap: var(--spacer-1); padding: var(--spacer-1) var(--spacer-1-50); border: 1px solid var(--line-color); border-radius: var(--border-radius-1-50); background: var(--tertiary-color); }
+.backupkind__name { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacer-0-50) var(--spacer-1); min-width: 0; }
+.backupkind__name strong { min-width: 0; }
+.backupkind .field, .backupkind .muted { margin: 0; }
+/* The up / down arrows of a number box sat on top of the "Copies" unit on a wide screen: the number is typed. */
+.backupkind input[type="number"] { appearance: textfield; -moz-appearance: textfield; }
+.backupkind input[type="number"]::-webkit-inner-spin-button, .backupkind input[type="number"]::-webkit-outer-spin-button { appearance: none; -webkit-appearance: none; margin: 0; }
+@media (max-width: 991px) {
+    .backupkind { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    .backupkind__name { grid-column: 1 / -1; }
+    .backupkind > .btn { grid-column: 1 / -1; justify-self: start; }
+}
+@media (max-width: 478px) {
+    .backupkind { grid-template-columns: minmax(0, 1fr); }
+}

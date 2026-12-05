@@ -1,0 +1,652 @@
+openapi: 3.1.0
+info:
+  title: API XIAHDEH Scan
+  version: v1
+  summary: Scanner de qualité web (accessibilité, sobriété, performance, sécurité…).
+  description: |
+    API serveur à serveur : les clés ne doivent jamais atteindre un navigateur.
+    Chaque appelant est un **client** (clé `X-API-Key` + rôle). Voir `README.md` pour les rôles,
+    les webhooks et des exemples.
+servers:
+  - url: https://app.xiahdeh.com
+security:
+  - ApiKey: []
+
+tags:
+  - { name: Scans, description: Créer, suivre et lire des scans }
+  - { name: Public, description: Vue destinée aux pages visiteurs }
+  - { name: Plannings, description: Scans récurrents dont le rapport est envoyé par e-mail }
+  - { name: Administration, description: Réservé au rôle admin }
+
+paths:
+  /health:
+    get:
+      summary: État du service
+      security: []
+      responses:
+        '200': { description: Service opérationnel, content: { application/json: { schema: { type: object, properties: { ok: { const: true } } } } } }
+        '503': { description: Base de données inaccessible }
+
+  /v1/me:
+    get:
+      summary: Identité de la clé utilisée
+      description: Rôles autorisés — tous.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { $ref: '#/components/schemas/Hex32', description: Identifiant du client (celui de `clientId` des scans qu'il a faits). }
+                  name: { type: string, examples: [site] }
+                  role: { $ref: '#/components/schemas/Role' }
+                  version: { type: string, examples: ['2026.12.04'], description: 'Version du moteur, la même que celle du site (version commune AAAA.MM.JJ[.n]).' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/scans:
+    post:
+      tags: [Scans]
+      summary: Lancer un scan
+      description: |
+        Rôles autorisés — `public`, `client`, `admin`.
+        Le rôle `public` doit fournir `email` et `consent: true` (3 scans en attente maximum par e-mail).
+        La priorité dans la file est décidée par le serveur (public > manuel > planifié > masse).
+        Les rôles `client` et `admin` peuvent donner un `owner` (référence opaque de leur choix, par exemple l'identifiant d'un
+        utilisateur : sert à filtrer les listes) et des `recipients` (adresses qui reçoivent le rapport : le webhook du client les
+        reçoit, c'est à lui d'envoyer le message). Le rôle `public` ne peut donner ni l'un ni l'autre.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [url]
+              properties:
+                url: { type: string, description: 'http(s), ports 80/443 uniquement, hôte public.', examples: ['https://www.example.com/'] }
+                email: { type: string, format: email, description: Obligatoire pour le rôle public. }
+                consent: { type: boolean, description: Obligatoire (true) pour le rôle public. }
+                locale: { type: string, enum: [fr, en], default: fr }
+                owner: { type: string, pattern: '^[\w.:@-]{1,64}$', description: Référence opaque du propriétaire (client, admin). }
+                recipients: { type: array, maxItems: 10, items: { type: string, format: email }, description: Destinataires du rapport (client, admin). }
+      responses:
+        '202':
+          description: Scan mis en file
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { $ref: '#/components/schemas/Hex32', description: Identifiant interne }
+                  token: { $ref: '#/components/schemas/Hex32', description: Jeton public (lien de partage) }
+                  status: { const: queued }
+                  position: { type: integer, description: Nombre de scans devant celui-ci }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { description: Trop de scans en attente pour cet e-mail (`too_many_pending`) ou limite de débit }
+        '507': { description: Stockage plein (`storage_full`) }
+    get:
+      tags: [Scans]
+      summary: Lister les scans
+      description: Rôles autorisés — `client` (ses scans), `admin` (tous).
+      parameters:
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 25 } }
+        - { name: offset, in: query, schema: { type: integer, minimum: 0, default: 0 } }
+        - { name: status, in: query, description: 'Un ou plusieurs états séparés par des virgules (`queued,running`).', schema: { type: string, examples: ['done', 'queued,running'] } }
+        - { name: owner, in: query, description: 'Un ou plusieurs propriétaires séparés par des virgules (50 au plus).', schema: { type: string, examples: ['12', '12,31'] } }
+        - { name: pinned, in: query, description: '`1` : seulement les scans épinglés.', schema: { type: string, enum: ['1'] } }
+        - { name: kind, in: query, description: 'Un ou plusieurs types séparés par des virgules (`manual,schedule,bulk`).', schema: { type: string, examples: ['public', 'manual,schedule,bulk'] } }
+        - { name: client, in: query, description: 'Administrateur : seulement les scans faits par ce client (voir `/v1/me`).', schema: { $ref: '#/components/schemas/Hex32' } }
+        - { name: not_client, in: query, description: 'Administrateur : les scans de tous les autres clients (par exemple, ceux de l''API par rapport au site).', schema: { $ref: '#/components/schemas/Hex32' } }
+        - { name: schedule, in: query, description: Identifiant d'un planning., schema: { $ref: '#/components/schemas/Hex32' } }
+        - { name: host, in: query, schema: { type: string } }
+        - { name: q, in: query, description: Recherche dans l'URL et l'e-mail., schema: { type: string, maxLength: 100 } }
+      responses:
+        '200':
+          description: Page de résultats (du plus récent au plus ancien)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  total: { type: integer }
+                  items: { type: array, items: { $ref: '#/components/schemas/Scan' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+  /v1/scans/bulk:
+    post:
+      tags: [Administration]
+      summary: Lancer plusieurs scans (priorité la plus basse)
+      description: Rôle autorisé — `admin`. 500 URL maximum, doublons ignorés.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [urls]
+              properties:
+                urls: { type: array, minItems: 1, maxItems: 500, items: { type: string } }
+      responses:
+        '202':
+          description: Résultat détaillé
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  accepted:
+                    type: array
+                    items:
+                      type: object
+                      properties: { id: { $ref: '#/components/schemas/Hex32' }, token: { $ref: '#/components/schemas/Hex32' }, url: { type: string } }
+                  rejected:
+                    type: array
+                    items:
+                      type: object
+                      properties: { url: { type: string }, reason: { enum: [invalid_url, non_public_host] } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '507': { description: Stockage plein }
+
+  /v1/scans/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Hex32' } }
+    get:
+      tags: [Scans]
+      summary: Détail d'un scan et rapport complet
+      description: Rôles autorisés — `client` (ses scans), `admin`. Le scan d'un autre client répond 404.
+      responses:
+        '200':
+          description: Scan, et rapport quand le scan est terminé (sinon `null`)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  scan: { $ref: '#/components/schemas/Scan' }
+                  report: { oneOf: [{ $ref: '#/components/schemas/Report' }, { type: 'null' }] }
+                  previous:
+                    description: |
+                      Le scan terminé qui précède celui-ci dans sa série (même client et même site) : de quoi comparer avant/après.
+                      `null` s'il n'y en a pas, ou si le scan n'est pas terminé.
+                    oneOf:
+                      - type: object
+                        properties:
+                          id: { $ref: '#/components/schemas/Hex32' }
+                          token: { $ref: '#/components/schemas/Hex32' }
+                          url: { type: string }
+                          finishedAt: { type: integer }
+                          scores: { $ref: '#/components/schemas/Scores' }
+                      - { type: 'null' }
+                  history:
+                    description: |
+                      Toutes les analyses terminées de la même adresse pour le même client **et le même propriétaire** (owner, ou le même e-mail pour un visiteur),
+                      de la plus ancienne à la plus récente, celle-ci comprise (100 au plus, les plus récentes) : de quoi tracer une évolution. Les analyses d'un autre
+                      propriétaire n'y figurent jamais. Vide tant que le scan n'est pas terminé. Sur /v1/public/{token}, sans id.
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { $ref: '#/components/schemas/Hex32' }
+                        token: { $ref: '#/components/schemas/Hex32' }
+                        url: { type: string }
+                        finishedAt: { type: integer }
+                        scores: { $ref: '#/components/schemas/Scores' }
+                        engineVersion: { type: [string, 'null'] }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Scans]
+      summary: Supprimer un scan et son rapport (un scan en cours est d'abord annulé)
+      description: Rôles autorisés — `client` (ses scans), `admin`.
+      responses:
+        '200': { description: Supprimé, content: { application/json: { schema: { type: object, properties: { ok: { const: true } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/scans/{id}/cancel:
+    post:
+      tags: [Scans]
+      summary: Annuler un scan en file ou en cours
+      description: |
+        Rôles autorisés — `client` (ses scans), `admin`. Le scan passe à l'état `canceled` (il reste dans la liste) ; un scan en cours
+        est arrêté et son navigateur fermé. 409 `not_cancelable` quand le scan est déjà terminé, en échec ou annulé.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Hex32' } }
+      responses:
+        '200': { description: Annulé, content: { application/json: { schema: { type: object, properties: { ok: { const: true } } } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Le scan n'est plus annulable (`not_cancelable`) }
+
+  /v1/scans/{id}/pin:
+    post:
+      tags: [Scans]
+      summary: Épingler ou désépingler un scan (jamais purgé)
+      description: Rôles autorisés — `client` (ses scans), `admin`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Hex32' } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [pinned], properties: { pinned: { type: boolean } } }
+      responses:
+        '200': { description: OK }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/public/{token}:
+    get:
+      tags: [Public]
+      summary: Vue visiteur d'un scan (progression et rapport)
+      description: |
+        Rôles autorisés — tous. Un client ne voit que les scans qu'il a créés (l'admin voit tout).
+        La réponse ne contient ni identifiant interne, ni e-mail, ni propriétaire.
+      parameters:
+        - { name: token, in: path, required: true, schema: { $ref: '#/components/schemas/Hex32' } }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  scan: { $ref: '#/components/schemas/PublicScan' }
+                  position: { type: integer, description: Rang dans la file (0 si en cours ou terminé) }
+                  report: { oneOf: [{ $ref: '#/components/schemas/Report' }, { type: 'null' }] }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/public/{token}/cancel:
+    post:
+      tags: [Public]
+      summary: Annuler le scan dont on connaît le jeton (le visiteur qui patiente)
+      description: Rôles autorisés — tous (même règle de visibilité que la vue visiteur). 409 `not_cancelable` quand il est déjà terminé.
+      parameters:
+        - { name: token, in: path, required: true, schema: { $ref: '#/components/schemas/Hex32' } }
+      responses:
+        '200': { description: Annulé }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: Le scan n'est plus annulable (`not_cancelable`) }
+
+  /v1/schedules:
+    get:
+      tags: [Plannings]
+      summary: Lister les plannings
+      description: Rôles autorisés — `client` (les siens), `admin` (tous).
+      parameters:
+        - { name: owner, in: query, schema: { type: string } }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/Schedule' } } } } } } }
+    post:
+      tags: [Plannings]
+      summary: Créer un planning (un scan récurrent dont le rapport part par e-mail)
+      description: |
+        Rôles autorisés — `client`, `admin`. Par défaut : tous les mois, le 1er, à 08:00, heure de Paris. Le moteur lance lui-même le scan
+        (type `schedule`) à l'heure dite ; un planning dont le scan précédent attend encore est sauté pour ce tour. Les scans d'un site
+        sous planning actif ne sont jamais purgés. 200 plannings maximum par client.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScheduleInput' }
+      responses:
+        '201': { description: Créé, content: { application/json: { schema: { $ref: '#/components/schemas/Schedule' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { description: Trop de plannings (`too_many_schedules`) }
+
+  /v1/schedules/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Hex32' } }
+    get:
+      tags: [Plannings]
+      summary: Détail d'un planning
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Schedule' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [Plannings]
+      summary: Modifier un planning (seuls les champs donnés changent ; la prochaine échéance est recalculée)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ScheduleInput' }
+      responses:
+        '200': { description: OK, content: { application/json: { schema: { $ref: '#/components/schemas/Schedule' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [Plannings]
+      summary: Supprimer un planning (ses scans passés sont conservés)
+      responses:
+        '200': { description: Supprimé }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  /v1/schedules/{id}/run:
+    post:
+      tags: [Plannings]
+      summary: Lancer un planning maintenant (le rapport part aux destinataires comme pour une échéance)
+      parameters:
+        - { name: id, in: path, required: true, schema: { $ref: '#/components/schemas/Hex32' } }
+      responses:
+        '202': { description: Scan mis en file }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '507': { description: Stockage plein }
+
+  /v1/pdf:
+    post:
+      tags: [Administration]
+      summary: Imprimer un document HTML en PDF (A4)
+      description: |
+        Rôle autorisé — `admin`. Le document est imprimé par le navigateur du moteur dans une page sans JavaScript et sans accès au réseau :
+        seules les URL `data:` du document (polices, logo) sont chargées. Un PDF à la fois, et seulement s'il reste de la mémoire :
+        sinon 503 `busy` (`Retry-After: 15`), à réessayer. 900 000 caractères au plus.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [html], properties: { html: { type: string, maxLength: 900000 } } }
+      responses:
+        '200': { description: Le PDF, content: { application/pdf: { schema: { type: string, format: binary } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '503': { description: Indisponible pour le moment (`busy`) }
+
+  /v1/queue:
+    get:
+      tags: [Administration]
+      summary: État de la file et du stockage
+      description: Rôle autorisé — `admin`.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  queued: { type: integer }
+                  running: { type: integer }
+                  done: { type: integer }
+                  error: { type: integer }
+                  canceled: { type: integer }
+                  startedToday: { type: integer, description: Scans démarrés depuis minuit (heure de Paris). }
+                  dailyLimit: { type: integer, description: 'Limite de scans démarrés par jour (0 = aucune) ; au-delà, les scans en attente patientent jusqu''au lendemain.' }
+                  webhookPending: { type: integer, description: Événements webhook en attente de livraison }
+                  storage:
+                    type: object
+                    properties: { usedBytes: { type: integer }, maxBytes: { type: integer } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
+webhooks:
+  scanEvent:
+    post:
+      summary: Événement de scan envoyé à l'URL de webhook du client
+      description: |
+        Envoyé quand un scan est terminé (`scan.finished`) ou définitivement en échec (`scan.failed`,
+        après les 3 relances). Signature : `X-Xiahdeh-Signature: sha256=` + HMAC-SHA256 hexadécimal de
+        `<X-Xiahdeh-Timestamp>.<corps brut>` avec le secret du client. Rejeter les horodatages trop
+        anciens et dédoublonner par `X-Xiahdeh-Event-Id`. Répondre 2xx ; sinon nouvel essai (jusqu'à 7 jours).
+      parameters:
+        - { name: X-Xiahdeh-Event, in: header, schema: { enum: [scan.finished, scan.failed] } }
+        - { name: X-Xiahdeh-Event-Id, in: header, schema: { type: string } }
+        - { name: X-Xiahdeh-Timestamp, in: header, description: Secondes Unix., schema: { type: string } }
+        - { name: X-Xiahdeh-Signature, in: header, schema: { type: string } }
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                event: { enum: [scan.finished, scan.failed] }
+                scanId: { $ref: '#/components/schemas/Hex32' }
+                token: { $ref: '#/components/schemas/Hex32' }
+                url: { type: string }
+                host: { type: string }
+                kind: { $ref: '#/components/schemas/Kind' }
+                status: { $ref: '#/components/schemas/Status' }
+                email: { type: [string, 'null'] }
+                recipients: { type: array, items: { type: string }, description: Destinataires du rapport (scans manuels et planifiés). }
+                owner: { type: [string, 'null'] }
+                scheduleId: { type: [string, 'null'] }
+                locale: { enum: [fr, en] }
+                scores: { $ref: '#/components/schemas/Scores' }
+                error: { type: [string, 'null'] }
+                finishedAt: { type: [integer, 'null'], description: Millisecondes Unix. }
+      responses:
+        '200': { description: Événement reçu }
+
+components:
+  securitySchemes:
+    ApiKey: { type: apiKey, in: header, name: X-API-Key }
+
+  responses:
+    BadRequest:
+      description: Requête invalide
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Unauthorized:
+      description: Clé absente, inconnue ou révoquée (`invalid_api_key`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    Forbidden:
+      description: Le rôle de la clé ne permet pas cette action (`forbidden`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+    NotFound:
+      description: Introuvable, ou appartenant à un autre client (`not_found`)
+      content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } }
+
+  schemas:
+    Error:
+      type: object
+      properties:
+        error:
+          description: Code stable, destiné aux programmes.
+          enum: [invalid_api_key, forbidden, not_found, route_not_found, invalid_json, payload_too_large, invalid_url, non_public_host,
+                 invalid_email, email_required, consent_required, invalid_locale, invalid_status, invalid_urls, invalid_pinned,
+                 too_many_pending, storage_full, internal_error]
+    Hex32: { type: string, pattern: '^[0-9a-f]{32}$' }
+    Role: { enum: [public, client, admin] }
+    Kind: { enum: [public, manual, schedule, bulk], description: "Origine du scan, déterminée par le serveur." }
+    Status: { enum: [queued, running, done, error, canceled] }
+    Steps:
+      type: object
+      description: État de chaque étape d'audit.
+      additionalProperties: { enum: [pending, running, done, error] }
+      examples: [{ security_headers: done, psi_mobile: running, psi_desktop: pending, browser: pending, page: pending, greenit: pending, gemini: pending, opquast: pending, analysis: pending }]
+    Scores:
+      type: object
+      description: Scores de 0 à 100 (`null` tant que le scan n'est pas terminé).
+      properties:
+        quality: { type: [integer, 'null'] }
+        responsibility: { type: [integer, 'null'] }
+        accessibility: { type: [integer, 'null'] }
+        sobriety: { type: [integer, 'null'] }
+        performance: { type: [integer, 'null'] }
+        efficiency: { type: [integer, 'null'] }
+        visibility: { type: [integer, 'null'] }
+        security: { type: [integer, 'null'] }
+        stability: { type: [integer, 'null'] }
+        conformity: { type: [integer, 'null'] }
+    PublicScan:
+      type: object
+      properties:
+        token: { $ref: '#/components/schemas/Hex32' }
+        url: { type: string }
+        host: { type: string }
+        status: { $ref: '#/components/schemas/Status' }
+        progress: { type: integer, minimum: 0, maximum: 100 }
+        steps: { $ref: '#/components/schemas/Steps' }
+        locale: { enum: [fr, en] }
+        error: { type: [string, 'null'] }
+        createdAt: { type: integer, description: Millisecondes Unix. }
+        startedAt: { type: [integer, 'null'] }
+        finishedAt: { type: [integer, 'null'] }
+        scores: { $ref: '#/components/schemas/Scores' }
+    Scan:
+      allOf:
+        - $ref: '#/components/schemas/PublicScan'
+        - type: object
+          properties:
+            id: { $ref: '#/components/schemas/Hex32' }
+            clientId: { $ref: '#/components/schemas/Hex32' }
+            kind: { $ref: '#/components/schemas/Kind' }
+            attempts: { type: integer }
+            email: { type: [string, 'null'] }
+            recipients: { type: array, items: { type: string, format: email }, description: Adresses qui reçoivent le rapport (scans manuels et planifiés). }
+            owner: { type: [string, 'null'], description: Référence opaque donnée à la création. }
+            engineVersion: { type: [string, 'null'], description: Version du moteur qui a fait l'analyse (null avant la version 2026.11.22.7). }
+            scheduleId: { oneOf: [{ $ref: '#/components/schemas/Hex32' }, { type: 'null' }] }
+            pinned: { type: boolean }
+            sizeBytes: { type: integer }
+    ScheduleInput:
+      type: object
+      properties:
+        name: { type: string, maxLength: 80, description: Nom du suivi (le client, le site…). Obligatoire à la création. }
+        url: { type: string, description: Obligatoire à la création. Mêmes règles qu'un scan (http(s), hôte public). }
+        frequency: { enum: [daily, weekly, monthly, yearly], default: monthly }
+        time: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$', default: '08:00' }
+        day: { type: integer, description: '`weekly` : 1 (lundi) à 7 (dimanche) · `monthly` et `yearly` : 1 à 28 (défaut 1). Ignoré pour `daily`.' }
+        month: { type: integer, minimum: 1, maximum: 12, description: Obligatoire pour `yearly`. }
+        timezone: { type: string, default: Europe/Paris }
+        recipients: { type: array, maxItems: 10, items: { type: string, format: email } }
+        locale: { enum: [fr, en], default: fr }
+        active: { type: boolean, default: true }
+        owner: { type: string, pattern: '^[\w.:@-]{1,64}$' }
+    Schedule:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Hex32' }
+        clientId: { $ref: '#/components/schemas/Hex32' }
+        owner: { type: [string, 'null'] }
+        name: { type: string }
+        url: { type: string }
+        host: { type: string }
+        frequency: { enum: [daily, weekly, monthly, yearly] }
+        time: { type: string }
+        day: { type: [integer, 'null'] }
+        month: { type: [integer, 'null'] }
+        timezone: { type: string }
+        recipients: { type: array, items: { type: string } }
+        locale: { enum: [fr, en] }
+        active: { type: boolean }
+        nextRunAt: { type: [integer, 'null'], description: Millisecondes Unix (`null` si le planning est en pause). }
+        lastRunAt: { type: [integer, 'null'] }
+        lastScanId: { oneOf: [{ $ref: '#/components/schemas/Hex32' }, { type: 'null' }] }
+        createdAt: { type: integer }
+    Report:
+      type: object
+      description: Rapport complet (schéma 2). Les outils s'ajoutent au fil des versions ; ne pas supposer la liste figée.
+      properties:
+        schema: { const: 2 }
+        id: { $ref: '#/components/schemas/Hex32' }
+        url: { type: string }
+        host: { type: string }
+        locale: { enum: [fr, en] }
+        createdAt: { type: integer }
+        finishedAt: { type: integer }
+        durationMs: { type: integer }
+        engineVersion: { type: string }
+        scores: { $ref: '#/components/schemas/Scores' }
+        analysis: { $ref: '#/components/schemas/Analysis' }
+        tools:
+          type: object
+          description: Résultat de chaque outil. Un outil qui n'a pas pu tourner est absent (voir `errors`).
+          properties:
+            pagespeedinsights: { type: object, additionalProperties: true }
+            securityheaders: { type: object, additionalProperties: true }
+            ecoindex: { $ref: '#/components/schemas/EcoIndex' }
+            axe: { $ref: '#/components/schemas/Axe' }
+            greenit: { $ref: '#/components/schemas/RuleTool' }
+            opquast: { $ref: '#/components/schemas/RuleTool' }
+          additionalProperties: true
+        errors:
+          type: object
+          description: Étapes facultatives en échec (identifiant d'étape → message technique). Absent quand tout s'est bien passé.
+          additionalProperties: { type: string }
+    Analysis:
+      type: object
+      description: |
+        Analyse rédigée par l'IA (Gemini) à partir des mesures du scan, dans la langue du scan : un résumé en langage courant et trois à cinq
+        actions classées par priorité. Absente si l'IA n'est pas configurée ou a échoué (`errors.analysis`). Texte généré : à échapper à
+        l'affichage et à présenter comme une aide, pas comme une certitude.
+      properties:
+        locale: { enum: [fr, en] }
+        model: { type: string }
+        summary: { type: string, maxLength: 600 }
+        actions:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            properties:
+              title: { type: string, maxLength: 80 }
+              why: { type: string, maxLength: 200 }
+              pillar: { enum: [accessibility, sobriety, efficiency, visibility, stability, conformity, null] }
+              effort: { enum: [low, medium, high, null] }
+    RuleTool:
+      type: object
+      description: |
+        Résultat d'un outil à règles (GreenIT : 119 règles du Référentiel Web Écoresponsable, rweb.greenit.fr ; Opquast : 245 règles de la checklist
+        Opquast). Le rapport ne contient ni titres ni thèmes : seulement l'identifiant de chaque règle et ce qui a été mesuré (le libellé appartient à
+        celui qui affiche). Les deux référentiels sont publiés sous licence CC BY-SA. Une règle qu'aucune mesure ne permet de trancher est `skipped`
+        et ne compte jamais dans la note ; une donnée manquante n'est jamais un échec.
+      properties:
+        evaluated: { type: integer, description: Règles tranchées (`passed` ou `failed`). }
+        rules:
+          type: array
+          items:
+            type: object
+            properties:
+              id: { type: integer }
+              status: { enum: [passed, failed, skipped] }
+              ai: { type: boolean, description: "Opquast seulement : règle tranchée par l'IA (Gemini, étape `gemini`) plutôt que par une mesure ; l'IA peut se tromper." }
+              value: { type: [number, string], description: Valeur mesurée (nombre d'éléments, de requêtes, de fichiers…). }
+              limit: { type: [number, string], description: Seuil attendu pour `value`. }
+              details: { type: array, items: { type: string }, description: "Quelques éléments en cause (URL, extraits de code de 200 caractères au plus) ; pour une règle `ai` en échec, une phrase en français de 150 caractères au plus, donnée non fiable à échapper à l'affichage." }
+    EcoIndex:
+      type: object
+      description: Mesure EcoIndex d'une visite de la page (navigateur sans cache, défilement jusqu'en bas).
+      properties:
+        score: { type: integer, minimum: 0, maximum: 100 }
+        grade: { enum: [A, B, C, D, E, F, G], description: "Échelle propre à EcoIndex (A à G), pas celle des scores XIAHDEH." }
+        dom: { type: integer, description: Éléments du DOM hors descendants de `<svg>`. }
+        requests: { type: integer }
+        size: { type: number, description: Poids transféré en Mo (octets compressés sur le réseau). }
+        water: { type: number, description: Eau par visite, en centilitres. }
+        gas: { type: number, description: Gaz à effet de serre par visite, en grammes de CO2e. }
+        oversizedImages: { type: integer, description: Images affichées plus de 2,5 fois plus petites que leur fichier. }
+    Axe:
+      type: object
+      description: Audit d'accessibilité axe-core (WCAG 2.0 à 2.2 A/AA + bonnes pratiques). Vote pour le sous-pilier `accessibility`.
+      properties:
+        scores:
+          type: object
+          properties:
+            failed: { type: integer }
+            passed: { type: integer }
+            incomplete: { type: integer, description: Règles à vérifier à la main (ignorées du score). }
+        rules:
+          type: array
+          description: Règles en échec d'abord (triées par gravité), puis règles réussies.
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              title: { type: string }
+              url: { type: string }
+              status: { enum: [failed, passed] }
+              impact: { enum: [critical, serious, moderate, minor, null], description: Seulement pour les règles en échec. }
+              count: { type: integer, description: Éléments concernés. }
+              items:
+                type: array
+                description: 10 éléments au plus (règles en échec seulement).
+                items:
+                  type: object
+                  properties:
+                    html: { type: string, description: Extrait de 300 caractères au plus. }
+                    target: { type: string }

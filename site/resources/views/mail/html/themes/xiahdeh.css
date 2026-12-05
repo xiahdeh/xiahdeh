@@ -1,0 +1,309 @@
+/*
+ * The look of every e-mail of the application (notifications and mailables alike): the pale blue page, the white card and the
+ * blue button of the XIAHDEH charter. Based on Laravel's default theme (same class names, as the mail components expect them).
+ * NOT in a folder named "vendor": the release script leaves out every folder of that name. Colours are the tokens of the
+ * charter written out, as an e-mail cannot read the CSS variables of the site:
+ *   page #f2f7ff - card #ffffff - line #e6e6dc - tint #e8f3f9 - primary #117db0 - dark #0e6490 - text #000000 - muted #546175
+ */
+
+/* Base */
+
+body,
+body *:not(html):not(style):not(br):not(tr):not(code) {
+    box-sizing: border-box;
+    font-family: 'DM Sans', 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif,
+        'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol';
+    position: relative;
+}
+
+body {
+    -webkit-text-size-adjust: none;
+    background-color: #f2f7ff;
+    color: #000000;
+    height: 100%;
+    line-height: 1.5;
+    margin: 0;
+    padding: 0;
+    width: 100% !important;
+}
+
+p,
+ul,
+ol,
+blockquote {
+    line-height: 1.5;
+    text-align: start;
+}
+
+a {
+    color: #0e6490;
+}
+
+a img {
+    border: none;
+}
+
+/* Typography */
+
+h1 {
+    color: #000000;
+    font-family: 'DM Sans', 'Segoe UI', Arial, Helvetica, sans-serif;
+    font-size: 22px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: start;
+}
+
+h2 {
+    font-size: 17px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: start;
+}
+
+h3 {
+    font-size: 15px;
+    font-weight: bold;
+    margin-top: 0;
+    text-align: left;
+}
+
+p {
+    color: #000000;
+    font-size: 16px;
+    line-height: 1.55em;
+    margin-top: 0;
+    text-align: left;
+}
+
+p.sub {
+    font-size: 12px;
+}
+
+img {
+    max-width: 100%;
+}
+
+/* Layout */
+
+.wrapper {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: #f2f7ff;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.content {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+/* Header */
+
+.header {
+    padding: 28px 0 20px;
+    text-align: center;
+}
+
+.header a {
+    color: #117db0;
+    font-family: 'DM Sans', 'Segoe UI', Arial, Helvetica, sans-serif;
+    font-size: 24px;
+    font-weight: bold;
+    text-decoration: none;
+}
+
+/* Logo */
+
+.logo {
+    height: auto;
+    margin: 0;
+    max-height: none;
+    width: 140px;
+}
+
+/* Body */
+
+.body {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    background-color: #f2f7ff;
+    border-bottom: 1px solid #f2f7ff;
+    border-top: 1px solid #f2f7ff;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.inner-body {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 570px;
+    background-color: #ffffff;
+    border-color: #e6e6dc;
+    border-radius: 12px;
+    border-width: 1px;
+    box-shadow: 0 1px 3px 0 rgba(0, 0, 0, 0.08);
+    margin: 0 auto;
+    padding: 0;
+    width: 570px;
+}
+
+.inner-body a {
+    word-break: break-all;
+}
+
+/* Subcopy */
+
+.subcopy {
+    border-top: 1px solid #e6e6dc;
+    margin-top: 25px;
+    padding-top: 25px;
+}
+
+.subcopy p {
+    color: #546175;
+    font-size: 13px;
+}
+
+/* Footer */
+
+.footer {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 570px;
+    margin: 0 auto;
+    padding: 0;
+    text-align: center;
+    width: 570px;
+}
+
+.footer p {
+    color: #546175;
+    font-size: 12px;
+    text-align: center;
+}
+
+.footer a {
+    color: #546175;
+    text-decoration: underline;
+}
+
+/* Tables */
+
+.table table {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 30px auto;
+    width: 100%;
+}
+
+.table th {
+    border-bottom: 1px solid #e6e6dc;
+    margin: 0;
+    padding-bottom: 8px;
+}
+
+.table td {
+    color: #000000;
+    font-size: 15px;
+    line-height: 18px;
+    margin: 0;
+    padding: 10px 0;
+}
+
+.content-cell {
+    max-width: 100vw;
+    padding: 32px;
+}
+
+/* Buttons */
+
+.action {
+    -premailer-cellpadding: 0;
+    -premailer-cellspacing: 0;
+    -premailer-width: 100%;
+    margin: 30px auto;
+    padding: 0;
+    text-align: center;
+    width: 100%;
+    float: unset;
+}
+
+.button {
+    -webkit-text-size-adjust: none;
+    border-radius: 999px;
+    color: #fff;
+    display: inline-block;
+    font-weight: bold;
+    overflow: hidden;
+    text-decoration: none;
+}
+
+.button-blue,
+.button-primary {
+    background-color: #117db0;
+    border-bottom: 10px solid #117db0;
+    border-left: 26px solid #117db0;
+    border-right: 26px solid #117db0;
+    border-top: 10px solid #117db0;
+}
+
+.button-green,
+.button-success {
+    background-color: #16a34a;
+    border-bottom: 10px solid #16a34a;
+    border-left: 26px solid #16a34a;
+    border-right: 26px solid #16a34a;
+    border-top: 10px solid #16a34a;
+}
+
+.button-red,
+.button-error {
+    background-color: #dc2626;
+    border-bottom: 10px solid #dc2626;
+    border-left: 26px solid #dc2626;
+    border-right: 26px solid #dc2626;
+    border-top: 10px solid #dc2626;
+}
+
+/* Panels */
+
+.panel {
+    border-left: #117db0 solid 4px;
+    margin: 21px 0;
+}
+
+.panel-content {
+    background-color: #e8f3f9;
+    color: #000000;
+    padding: 16px;
+}
+
+.panel-content p {
+    color: #000000;
+}
+
+.panel-item {
+    padding: 0;
+}
+
+.panel-item p:last-of-type {
+    margin-bottom: 0;
+    padding-bottom: 0;
+}
+
+/* Utilities */
+
+.break-all {
+    word-break: break-all;
+}

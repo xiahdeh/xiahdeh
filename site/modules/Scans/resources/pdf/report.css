@@ -1,0 +1,99 @@
+/* The PDF report. Printed by the engine's browser from one self-contained HTML document: no external file, no script.
+   Colours and fonts come from the site's tokens (01-tokens.css is placed before this file). Inspired by the web marketing deck: hexagon bullets, spaced capital eyebrows, blue titles. */
+@page { size: A4; margin: 16mm 14mm 18mm; }
+@page :first { margin: 0; }
+* { box-sizing: border-box; }
+html { font-size: 62.5%; }
+body { margin: 0; background: #fff; color: #000; font-family: var(--font-body); font-size: 1.35rem; line-height: 1.5; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+h1, h2, h3, p, ul, ol, dl, dd { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+.blue { color: var(--primary-color); }
+.muted { color: #52525b; }
+
+/* Cover */
+.cover { height: 297mm; padding: 22mm 20mm 18mm; background: linear-gradient(180deg, #f2f7ff 0%, #ffffff 70%); display: flex; flex-direction: column; break-after: page; position: relative; overflow: hidden; }
+.cover__logo { width: 52mm; height: auto; }
+.cover__tag { margin-top: 38mm; display: inline-block; align-self: flex-start; padding: 1.2mm 4mm; border: 1px solid #d4d4c8; border-radius: 20mm; background: #fff; color: var(--primary-dark); font-size: 1.1rem; font-weight: 700; letter-spacing: 0.2em; text-transform: uppercase; }
+.cover h1 { margin-top: 8mm; font-size: 4.4rem; line-height: 1.12; font-weight: 800; }
+.cover__site { margin-top: 5mm; font-size: 2rem; font-weight: 600; color: var(--primary-color); overflow-wrap: anywhere; }
+.cover__date { margin-top: 2mm; color: #52525b; font-size: 1.4rem; }
+.cover__grade { margin-top: 22mm; display: flex; align-items: center; gap: 10mm; }
+.cover__verdict { max-width: 95mm; font-size: 1.9rem; line-height: 1.4; font-weight: 600; }
+.cover__foot { margin-top: auto; padding-top: 6mm; border-top: 1px solid #e6e6dc; color: #52525b; font-size: 1.2rem; display: flex; justify-content: space-between; }
+.cover::after { content: ""; position: absolute; right: -40mm; top: 22mm; width: 120mm; aspect-ratio: 0.866; background: rgba(144, 212, 244, 0.28); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+
+/* Hexagon badges */
+.hex { display: inline-grid; place-items: center; width: 17mm; aspect-ratio: 0.866; background: #64748b; color: #fff; font-weight: 800; font-size: 2.6rem; line-height: 1; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); flex: none; }
+.hex--lg { width: 42mm; font-size: 9rem; }
+.hex--sm { width: 11mm; font-size: 1.7rem; }
+.hex--a { background: var(--grade-a); } .hex--b { background: var(--grade-b); } .hex--c { background: var(--grade-c); }
+.hex--d { background: var(--grade-d); } .hex--e { background: var(--grade-e); } .hex--f { background: var(--grade-f); } .hex--g { background: var(--grade-g); }
+.score { display: block; font-size: 1.15rem; font-weight: 700; color: #52525b; text-align: center; }
+
+/* Sections */
+.eyebrow { display: block; margin-bottom: 1.5mm; color: var(--primary-dark); font-size: 1rem; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; }
+.eyebrow::before { content: "⬢ "; color: var(--primary-color); }
+.section { margin-bottom: 9mm; }
+.section h2 { font-size: 2.6rem; font-weight: 800; line-height: 1.2; margin-bottom: 4mm; }
+.section h3 { font-size: 1.7rem; font-weight: 700; }
+.card { border: 1px solid #e6e6dc; border-radius: 3mm; padding: 4.5mm 5mm; break-inside: avoid; background: #fff; }
+.pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+.pillar__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 3mm; padding-bottom: 3mm; margin-bottom: 3mm; border-bottom: 1px solid #e6e6dc; }
+.pillar__head p { font-size: 1.15rem; color: #52525b; margin-top: 1mm; }
+.sub { display: flex; justify-content: space-between; align-items: center; gap: 3mm; padding: 2mm 0; }
+.sub strong { font-size: 1.3rem; }
+.sub .score { margin-top: 0.5mm; }
+
+/* Progress */
+.evolution li { display: grid; grid-template-columns: 1fr auto auto; gap: 5mm; align-items: center; padding: 2.2mm 0; border-bottom: 1px solid #e6e6dc; break-inside: avoid; }
+.evolution li:last-child { border-bottom: 0; }
+.evolution .values { display: flex; align-items: center; gap: 3mm; }
+.up { color: var(--grade-a); font-weight: 700; } .down { color: var(--grade-e); font-weight: 700; }
+
+/* Written analysis */
+.lead { font-size: 1.6rem; line-height: 1.55; }
+.actions { margin-top: 5mm; display: grid; gap: 3.5mm; counter-reset: action; }
+.actions li { position: relative; padding-left: 11mm; break-inside: avoid; counter-increment: action; }
+.actions li::before { content: counter(action); position: absolute; left: 0; top: 0; width: 7mm; aspect-ratio: 0.866; display: grid; place-items: center; background: var(--primary-color); color: #fff; font-weight: 800; font-size: 1.2rem; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
+.actions strong { display: block; font-size: 1.45rem; }
+.tag { display: inline-block; margin: 0.5mm 1mm 0.5mm 0; padding: 0.3mm 2.5mm; border-radius: 10mm; background: #e6e6dc; font-size: 1rem; font-weight: 600; }
+.note { margin-top: 4mm; color: #52525b; font-size: 1.1rem; }
+
+/* Tools */
+.tool { break-inside: avoid; margin-bottom: 4mm; }
+.tool__head { display: flex; justify-content: space-between; gap: 4mm; align-items: flex-start; margin-bottom: 2.5mm; }
+.tool__head p { color: #52525b; font-size: 1.15rem; margin-top: 1mm; }
+.points li { display: flex; gap: 2.5mm; align-items: baseline; padding: 1.6mm 0; border-bottom: 1px dashed #e6e6dc; font-size: 1.3rem; }
+.points li::before { content: "⬢"; color: var(--grade-e); flex: none; }
+.points li:last-child { border-bottom: 0; }
+.metrics { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3mm; }
+.metrics div { padding: 2mm; border-radius: 2mm; background: #f2f7ff; text-align: center; }
+.metrics dt { font-size: 1rem; color: #52525b; }
+.metrics dd { font-size: 1.7rem; font-weight: 800; }
+
+/* Invitation */
+.cta { break-inside: avoid; display: flex; align-items: center; gap: 6mm; padding: 7mm; border-radius: 3.5mm; background: var(--primary-color); color: #fff; }
+.cta h2 { color: #fff; font-size: 2.2rem; margin: 0 0 1.5mm; }
+.cta p { color: #fff; }
+.cta__link { margin-top: 3mm; display: inline-block; padding: 2mm 5mm; border-radius: 2mm; background: #fff; color: var(--primary-dark); font-weight: 800; text-decoration: none; font-size: 1.4rem; }
+.cta__mark { flex: none; width: 17mm; height: auto; padding: 2mm; border-radius: 3mm; background: #fff; }
+/* Tags on the cover, chart of the progress, invitation after the first points */
+.cover__tags { margin-top: 4mm; display: flex; flex-wrap: wrap; gap: 2mm; }
+.cover__tags li { padding: 0.8mm 3.2mm; border: 1px solid #d4d4c8; border-radius: 3mm; background: #fff; font-size: 1.2rem; font-weight: 600; color: var(--primary-dark); }
+.scans__chart { margin: 0 0 3mm; }
+.scans__chart svg { width: 100%; height: auto; }
+.scans__chart-grid { stroke: #e2e8f0; stroke-width: 1; }
+.scans__chart-axis { fill: #52525b; font-family: var(--font-body); font-size: 11px; }
+.scans__chart-line { stroke: var(--series); stroke-linecap: round; stroke-linejoin: round; stroke-width: 2; }
+.scans__chart-line[data-level="sub"] { stroke-width: 1.4; }
+.scans__chart-line[data-family="performance"] { stroke-dasharray: 7 4; }
+.scans__chart-line[data-family="security"] { stroke-dasharray: 2 4; }
+.scans__chart-line--quality { stroke-width: 3.2; }
+.scans__chart-dot { fill: #fff; stroke: var(--primary-color); stroke-width: 3; }
+.scans__chart-dot.is-current { fill: var(--primary-color); stroke: #fff; stroke-width: 2.5; }
+.scans__legend { display: flex; flex-wrap: wrap; gap: 2mm 6mm; font-size: 1.1rem; }
+.scans__legend li { display: inline-flex; align-items: center; gap: 2mm; }
+.scans__legend-key { width: 6mm; height: 1mm; border-radius: 1mm; background: var(--series); }
+.scans__legend-key--quality { height: 1.6mm; }
+.more-points { margin-top: 2.5mm; padding: 2.5mm 4mm; border: 1px dashed var(--primary-color); border-radius: 2mm; background: #f2f7ff; font-size: 1.25rem; color: var(--primary-dark); break-inside: avoid; }
+.more-points a { color: var(--primary-dark); font-weight: 700; text-decoration: underline; }

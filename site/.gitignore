@@ -1,0 +1,43 @@
+/vendor
+/node_modules
+/dist
+
+# Environment and secrets: never committed
+.env
+.env.*
+!.env.example
+
+# Generated on deploy (xiahdeh:assets / filament:assets), never edited by hand
+/public/modules
+/public/css
+/public/js
+/public/fonts
+/public/hot
+/public/storage
+
+# Local data and runtime
+/storage/*.key
+/storage/logs
+/storage/framework/cache/data
+/storage/framework/sessions
+/storage/framework/views
+/storage/app/private
+/storage/pail
+/bootstrap/cache/*.php
+/database/*.sqlite
+/database/*.sqlite-journal
+
+# Tools
+.phpunit.result.cache
+.phpunit.cache
+.phpstan.cache
+.claude/settings.local.json
+.idea
+.vscode
+.fleet
+Homestead.json
+Homestead.yaml
+auth.json
+*.log
+Thumbs.db
+.DS_Store
