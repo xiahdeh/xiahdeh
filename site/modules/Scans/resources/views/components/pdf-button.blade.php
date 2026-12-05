@@ -1,2 +1,2 @@
 {{-- Downloads the PDF of the report: the Livewire page asks the engine's browser to print it (a few seconds). A square icon button: its name is its label. --}}
-<x-ui::icon-button square icon="arrow-down-tray" :label="__('Download the PDF')" wire:click="downloadPdf" wire:loading.attr="disabled" wire:target="downloadPdf" class="no-print" />
+<x-ui::icon-button square variant="primary" icon="arrow-down-tray" :label="__('Download the PDF')" wire:click="downloadPdf" wire:loading.attr="disabled" wire:target="downloadPdf" class="no-print" />

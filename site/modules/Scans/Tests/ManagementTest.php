@@ -28,6 +28,12 @@ class ManagementTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['xiahdeh.turnstile' => ['site_key' => null, 'secret' => null]]);   // the signed-in form skips the check without keys (one test turns it on)
+    }
+
     private const A = '0123456789abcdef0123456789abcdef';
 
     private const B = 'fedcba9876543210fedcba9876543210';
@@ -249,10 +255,11 @@ class ManagementTest extends TestCase
     {
         Http::fake(['engine.test/v1/scans' => Http::response(['id' => self::A, 'token' => 't', 'status' => 'queued', 'position' => 0], 202)]);
         $admin = UserFactory::new()->admin()->create();
+        app()->setLocale('fr');   // the report is written in the language of the interface
 
         Livewire::actingAs($admin)->test(NewScan::class)
-            ->set('address', 'example.com')->set('recipients', "Pierre@Dupont.fr, marie@dupont.fr\nPierre@dupont.fr")->set('locale', 'fr')
-            ->call('start')->assertRedirect(route('scans.show', ['id' => self::A]));
+            ->set('address', 'example.com')->set('recipients', "Pierre@Dupont.fr, marie@dupont.fr\nPierre@dupont.fr")
+            ->call('submit')->assertRedirect(route('scans.show', ['id' => self::A]));
 
         Http::assertSent(fn (Request $request) => $request['owner'] === (string) $admin->id && $request['recipients'] === ['pierre@dupont.fr', 'marie@dupont.fr'] && $request['locale'] === 'fr');
     }
@@ -261,7 +268,7 @@ class ManagementTest extends TestCase
     {
         Http::fake(['engine.test/v1/scans' => Http::response(['id' => self::A, 'token' => 't', 'status' => 'queued', 'position' => 0], 202)]);
 
-        Livewire::actingAs($this->member())->test(NewScan::class)->set('address', 'example.com')->set('recipients', 'stranger@example.net')->call('start');
+        Livewire::actingAs($this->member())->test(NewScan::class)->set('address', 'example.com')->set('recipients', 'stranger@example.net')->call('submit');
 
         Http::assertSent(fn (Request $request) => ! isset($request['recipients']));
     }
@@ -270,27 +277,62 @@ class ManagementTest extends TestCase
     {
         Http::fake();
 
-        Livewire::actingAs(UserFactory::new()->admin()->create())->test(NewScan::class)->set('address', 'example.com')->set('recipients', 'ok@example.com, nope')->call('start')->assertHasErrors('recipients');
+        Livewire::actingAs(UserFactory::new()->admin()->create())->test(NewScan::class)->set('address', 'example.com')->set('recipients', 'ok@example.com, nope')->call('submit')->assertHasErrors('recipients');
 
         Http::assertNothingSent();
     }
 
-    public function test_the_bulk_import_is_for_administrators_and_reports_what_was_refused(): void
+    public function test_a_list_of_websites_reports_what_was_refused(): void
     {
         Http::fake(['engine.test/v1/scans/bulk' => Http::response(['accepted' => [['id' => self::A, 'token' => 't', 'url' => 'https://a.example/']], 'rejected' => [['url' => 'http://10.0.0.1/', 'reason' => 'non_public_host']]], 202)]);
 
-        Livewire::actingAs($this->member())->test(NewScan::class)->call('toggleBulk')->assertForbidden();
-        Livewire::actingAs($this->member())->test(NewScan::class)->set('addresses', 'a.example')->call('startBulk')->assertForbidden();
-
         $admin = UserFactory::new()->admin()->create();
-        Livewire::actingAs($admin)->test(NewScan::class)->call('toggleBulk')
+        Livewire::actingAs($admin)->test(NewScan::class)->call('toggleBulk')->assertSet('bulk', true)
             ->set('addresses', "a.example\nhttp://10.0.0.1/\nnot a url ftp://x.example")
-            ->call('startBulk')
+            ->call('submit')
             ->assertRedirect(route('scans.all', ['statut' => 'active']))
             ->assertDispatched('toast', type: 'warning');
 
         Http::assertSent(fn (Request $request) => $request->url() === 'http://engine.test/v1/scans/bulk' && $request['owner'] === (string) $admin->id
             && in_array('https://a.example', $request['urls'], true) && in_array('http://10.0.0.1/', $request['urls'], true));
+    }
+
+    public function test_a_member_lists_up_to_ten_websites_and_an_administrator_has_no_limit_of_ours(): void
+    {
+        Http::fake(['engine.test/v1/scans/bulk' => Http::response(['accepted' => [['id' => self::A, 'token' => 't', 'url' => 'https://a.example/']], 'rejected' => []], 202)]);
+        $twelve = implode("\n", array_map(fn (int $n) => "site{$n}.example", range(1, 12)));
+
+        Livewire::actingAs($this->member())->test(NewScan::class)->set('bulk', true)->set('addresses', $twelve)->call('submit')->assertRedirect(route('scans.index', ['statut' => 'active']));
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/scans/bulk') && count($request['urls']) === 10);
+
+        Livewire::actingAs(UserFactory::new()->admin()->create())->test(NewScan::class)->set('bulk', true)->set('addresses', $twelve)->call('submit');
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/scans/bulk') && count($request['urls']) === 12);
+    }
+
+    public function test_switching_between_one_and_several_analyses_never_shows_an_error_and_an_empty_list_asks_for_an_address(): void
+    {
+        Http::fake();
+
+        $form = Livewire::actingAs($this->member())->test(NewScan::class)->call('toggleBulk')->assertHasNoErrors()->call('toggleBulk')->assertHasNoErrors()->assertSet('bulk', false);
+        $form->call('submit')->assertHasErrors('address');
+        $form->call('toggleBulk')->assertHasNoErrors()->call('submit')->assertHasErrors('addresses');
+        Http::assertNothingSent();
+    }
+
+    public function test_the_anti_robot_check_guards_the_signed_in_form_when_its_keys_are_set(): void
+    {
+        config(['xiahdeh.turnstile' => ['site_key' => 'site', 'secret' => 'secret']]);
+        Http::fake([
+            'challenges.cloudflare.com/*' => fn (Request $request) => Http::response(['success' => $request['response'] === 'good']),
+            'engine.test/v1/scans' => Http::response(['id' => self::A, 'token' => 't', 'status' => 'queued', 'position' => 0], 202),
+        ]);
+        $form = Livewire::actingAs($this->member())->test(NewScan::class)->set('address', 'example.com');
+
+        $form->call('submit')->assertHasErrors('turnstile')->assertDispatched('turnstile-reset');
+        $form->set('turnstile', 'bad')->call('submit')->assertHasErrors('turnstile');
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'engine.test'));
+
+        $form->set('turnstile', 'good')->call('submit')->assertHasNoErrors()->assertRedirect(route('scans.show', ['id' => self::A]));
     }
 
     // ── Schedules ───────────────────────────────────────────────────────────

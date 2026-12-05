@@ -44,7 +44,7 @@
 .mainnav a.is-active { background: var(--white-color); color: var(--primary-color); font-weight: 700; box-shadow: var(--shadow-1); }
 .mainnav .icon { width: 1.9rem; height: 1.9rem; }
 
-.topbar__actions { display: flex; align-items: center; gap: var(--spacer-1-25); margin-left: auto; }
+.topbar__actions { display: flex; align-items: center; gap: var(--spacer-1-50); margin-left: auto; }   /* the same gap as the action bar of an analysis, bell and burger included */
 .mainnav + .topbar__actions { margin-left: 0; }
 
 .counter {
@@ -84,6 +84,7 @@
 .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--spacer-1-50); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacer-1); }
 .row--between { justify-content: space-between; }
+.row--actions { gap: var(--spacer-1-50); }   /* a group of icon buttons: the same gap as the action bar of an analysis */
 
 /* Bottom tab bar (phones). Persisted across wire:navigate so it never flickers. */
 .tabbar { display: none; }
@@ -107,7 +108,7 @@
 @media (max-width: 767px) {
     /* the header and the bottom bar are the same height */
     :root { --topbar-height: 6rem; --tabbar-height: 6rem; }
-    .topbar__inner { padding: 0 var(--spacer-1-50); gap: var(--spacer-1); }
+    .topbar__inner { padding: 0 var(--spacer-1-50); gap: var(--spacer-1-50); }
     .mainnav { display: none; }
     .topbar__actions .btn--create { display: none; }
     .page { padding: var(--spacer-2) var(--spacer-1-50) calc(var(--tabbar-height) + var(--spacer-3)); }
@@ -122,13 +123,11 @@
         grid-auto-columns: 1fr;
         height: calc(var(--tabbar-height) + var(--safe-bottom));
         padding-bottom: var(--safe-bottom);
-        /* Opaque and with its own compositing layer: Firefox/Chrome on Android resize the viewport while their address bar
-           slides, and a translucent blurred fixed bar jumps or flickers during that (backdrop-filter is repainted each frame). */
+        /* Opaque: Firefox/Chrome on Android resize the viewport while their address bar slides, and a translucent blurred
+           fixed bar jumps or flickers during that (backdrop-filter is repainted each frame). No viewport-fit=cover in the
+           pages: with it Chrome reports the system navigation bar as a safe-area inset and the bar floats above the bottom. */
         background: var(--white-color);
         border-top: 1px solid var(--line-color);
-        transform: translateZ(0);
-        will-change: transform;
-        contain: layout paint;
     }
     .tabbar a {
         display: grid;
@@ -243,7 +242,7 @@ html[data-sidenav="collapsed"] .sidenav__legal { display: none; }
     /* white, like the bottom bar and the cards: the header is clearly separated from the beige page */
     .topbar { backdrop-filter: none; background: var(--white-color); }
     .topbar__burger { display: inline-grid; flex: none; }
-    .topbar__inner { gap: var(--spacer-1); }
+    .topbar__inner { gap: var(--spacer-1-50); }
     .mainnav + .topbar__actions, .topbar__actions { margin-left: auto; }
     .mainnav, .topbar__account, .topbar__actions .btn--create, .topbar__messages { display: none; }
 
@@ -281,9 +280,9 @@ html[data-sidenav="collapsed"] .sidenav__legal { display: none; }
 }
 /* Narrow phones (down to 300px): the header must hold the logo and three round buttons */
 @media (max-width: 478px) {
-    .topbar__inner { padding: 0 var(--edge); gap: var(--spacer-0-50); }
+    .topbar__inner { padding: 0 var(--edge); gap: var(--spacer-1-50); }
     .topbar__inner .brand { min-width: 0; flex: 0 1 auto; }
-    .topbar__actions { gap: var(--spacer-1-25); }
+    .topbar__actions { gap: var(--spacer-1-50); }
     .topbar .icon-btn, .sidenav .sidenav__close { width: 4rem; height: 4rem; }
     .tabbar a { min-width: 0; font-size: 1rem; letter-spacing: -0.01em; }
     /* A long label wraps instead of pushing the page wider than the screen */

@@ -24,6 +24,21 @@ class LocaleTest extends TestCase
         $this->get(route('login'))->assertSee('Welcome back')->assertSee('lang="en"', false);
     }
 
+    public function test_the_language_follows_the_browser_french_if_it_asks_for_it_and_english_otherwise(): void
+    {
+        $this->withHeader('Accept-Language', 'fr-CA,fr;q=0.8,en;q=0.5')->get(route('login'))->assertSee('Bon retour');
+        $this->flushSession();
+        $this->withHeader('Accept-Language', 'de-DE,de;q=0.9')->get(route('login'))->assertSee('Welcome back');
+        $this->flushSession();
+        $this->withHeader('Accept-Language', 'es,en;q=0.5')->get(route('login'))->assertSee('Welcome back');
+        $this->flushSession();
+        $this->get(route('login'))->assertSee('Welcome back');   // no preference at all
+
+        // A choice made with the switcher beats the browser.
+        $this->get(route('login').'?lang=en');
+        $this->withHeader('Accept-Language', 'fr')->get(route('login'))->assertSee('Welcome back');
+    }
+
     public function test_unsupported_languages_are_ignored(): void
     {
         $this->get(route('login').'?lang=xx')->assertOk();

@@ -11,8 +11,8 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The interface language. In order: `?lang=xx` (a click on the language switcher, remembered), the session
- * (filled at sign-in from the member's saved choice), the cookie of a visitor, the browser's language when
- * XIAHDEH_LOCALE_DETECT is on, otherwise the application's default locale.
+ * (filled at sign-in from the member's saved choice), the cookie of a visitor, then the browser's language: the first
+ * supported one it asks for, English when it asks for none of them.
  */
 class SetLocale
 {
@@ -35,8 +35,9 @@ class SetLocale
         if (! is_string($locale) || ! Locales::supports($locale)) {
             $locale = $request->cookie(self::COOKIE);
         }
-        if ((! is_string($locale) || ! Locales::supports($locale)) && config('xiahdeh.detect_locale')) {
-            $locale = $request->getPreferredLanguage(array_keys(Locales::available()));
+        if (! is_string($locale) || ! Locales::supports($locale)) {
+            // English first: it is what getPreferredLanguage() returns when the browser asks for nothing we have.
+            $locale = $request->getPreferredLanguage(array_values(array_unique(['en', ...array_keys(Locales::available())])));
         }
         if (is_string($locale) && Locales::supports($locale)) {
             app()->setLocale($locale);

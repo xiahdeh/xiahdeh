@@ -25,7 +25,7 @@
                 <br><x-ui::button size="sm" icon="play" data-update-continue>{{ __('Continue now') }}</x-ui::button>
             @endif
             @if ($state['status'] === 'queued')
-                <x-ui::button variant="secondary" size="sm" wire:click="cancel" target="cancel">{{ __('Cancel the request') }}</x-ui::button>
+                <x-ui::button icon="x-mark" variant="secondary" size="sm" wire:click="cancel" target="cancel">{{ __('Cancel the request') }}</x-ui::button>
             @endif
             @if ($state['bypass'])
                 <br>{{ __('To let someone else in, give them this address:') }} <code>{{ $state['bypass'] }}</code>

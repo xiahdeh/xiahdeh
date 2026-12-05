@@ -35,9 +35,9 @@
             </div>
         </x-ui::card>
 
-        <ul class="chip-row" aria-label="{{ __('Tools used') }}">
+        <ul class="scans__tags scans__tags--center" aria-label="{{ __('Tools used') }}">
             @foreach (['Axe', 'EcoIndex', 'Opquast', 'GreenIT', 'PageSpeed Insights', 'Security Headers'] as $tool)
-                <li class="chip">{{ $tool }}</li>
+                <li class="scans__chip">{{ $tool }}</li>
             @endforeach
         </ul>
     </div>

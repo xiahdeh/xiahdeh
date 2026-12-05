@@ -6,11 +6,7 @@
         <span class="notif__time">{{ $item->created_at->diffForHumans() }}</span>
     </button>
     <div class="notif-row__actions">
-        <button type="button" class="icon-btn icon-btn--sm" wire:click="toggle('{{ $item->id }}')" title="{{ $item->read_at ? __('Mark as unread') : __('Mark as read') }}" aria-label="{{ $item->read_at ? __('Mark as unread') : __('Mark as read') }}">
-            <x-ui::icon :name="$item->read_at ? 'envelope' : 'envelope-open'" />
-        </button>
-        <button type="button" class="icon-btn icon-btn--sm" wire:click="delete('{{ $item->id }}')" title="{{ __('Delete') }}" aria-label="{{ __('Delete') }}">
-            <x-ui::icon name="trash" />
-        </button>
+        <x-ui::icon-button square :variant="$item->read_at ? null : 'primary'" :icon="$item->read_at ? 'envelope' : 'envelope-open'" :label="$item->read_at ? __('Mark as unread') : __('Mark as read')" wire:click="toggle('{{ $item->id }}')" />
+        <x-ui::icon-button square variant="danger" icon="trash" :label="__('Delete')" wire:click="delete('{{ $item->id }}')" />
     </div>
 </div>

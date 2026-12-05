@@ -5,6 +5,6 @@
             <x-ui::field :label="__('New password')" name="password" type="password" wire:model="password" autocomplete="new-password" required />
             <x-ui::field :label="__('Confirm password')" name="password_confirmation" type="password" wire:model="password_confirmation" autocomplete="new-password" required />
         </div>
-        <div><x-ui::button type="submit" target="save">{{ __('Change my password') }}</x-ui::button></div>
+        <div><x-ui::button icon="key" type="submit" target="save">{{ __('Change my password') }}</x-ui::button></div>
     </form>
 </x-ui::card>

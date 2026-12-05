@@ -4,22 +4,16 @@
             <h1>{{ __('Notifications') }}</h1>
             <p class="page__subtitle">{{ __('What happened to your analyses, and the news of the application.') }}</p>
         </div>
-        <div class="row">
+        <div class="row row--actions">
             @if ($unread)
-                <x-ui::button variant="secondary" size="sm" icon="envelope-open" wire:click="markAllRead" target="markAllRead">{{ __('Mark all as read') }}</x-ui::button>
+                <x-ui::icon-button square variant="primary" icon="envelope-open" :label="__('Mark all as read')" wire:click="markAllRead" />
             @endif
             @if ($items->contains(fn ($item) => $item->read_at))
-                <x-ui::button variant="secondary" size="sm" icon="envelope" wire:click="markAllUnread" target="markAllUnread">{{ __('Mark all as unread') }}</x-ui::button>
+                <x-ui::icon-button square icon="envelope" :label="__('Mark all as unread')" wire:click="markAllUnread" />
             @endif
-            <a class="icon-btn" href="{{ route('notifications.preferences') }}" wire:navigate title="{{ __('Notification settings') }}" aria-label="{{ __('Notification settings') }}"><x-ui::icon name="cog-6-tooth" /></a>
+            <x-ui::icon-button square icon="cog-6-tooth" :label="__('Notification settings')" :href="route('notifications.preferences')" wire:navigate />
             @if ($items->isNotEmpty())
-                {{-- The destructive action is tucked away in a menu, apart from "Mark all as read", and asks to confirm (CER-09) --}}
-                <div class="dropdown" x-data="dropdown" x-on:click.outside="close" x-on:keydown.escape.window="escape">
-                    <button type="button" class="icon-btn" x-ref="trigger" x-on:click="toggle" x-bind:aria-expanded="open" aria-haspopup="true" title="{{ __('More actions') }}" aria-label="{{ __('More actions') }}"><x-ui::icon name="ellipsis-horizontal" /></button>
-                    <div class="dropdown__panel" x-cloak x-show="open" role="menu">
-                        <button type="button" role="menuitem" class="dropdown__item dropdown__item--danger" wire:click="deleteAll" wire:confirm="{{ __('Delete all your notifications?') }}" x-on:click="close"><x-ui::icon name="trash" />{{ __('Delete all') }}</button>
-                    </div>
-                </div>
+                <x-ui::icon-button square variant="danger" icon="trash" :label="__('Delete all')" wire:click="deleteAll" wire:confirm="{{ __('Delete all your notifications?') }}" />
             @endif
         </div>
     </div>
@@ -40,6 +34,6 @@
     <p class="muted small">{{ __('Read notifications are removed after :days days.', ['days' => config('xiahdeh.notifications.keep_read_days')]) }}</p>
 
     @if ($hasMore)
-        <div class="more"><x-ui::button variant="secondary" wire:click="more" target="more">{{ __('Show more') }}</x-ui::button></div>
+        <div class="more"><x-ui::button icon="chevron-down" variant="secondary" wire:click="more" target="more">{{ __('Show more') }}</x-ui::button></div>
     @endif
 </div>

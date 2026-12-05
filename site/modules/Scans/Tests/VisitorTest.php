@@ -51,9 +51,9 @@ class VisitorTest extends TestCase
         $this->assertMatchesRegularExpression('/script-src [^;]*https:\/\/challenges\.cloudflare\.com/', $policy);
         $this->assertNull($form->headers->get('X-Frame-Options'));
 
-        $result = $this->get(route('visitor.show', ['token' => self::TOKEN]));   // not a Turnstile page: no widget origin allowed
-        $this->assertStringNotContainsString('challenges.cloudflare.com', (string) $result->headers->get('Content-Security-Policy'));
-
+        // The widget origin is allowed everywhere once the keys are set (signed-in forms load it after a wire:navigate)...
+        $this->assertStringContainsString('challenges.cloudflare.com', (string) $this->get(route('visitor.show', ['token' => self::TOKEN]))->headers->get('Content-Security-Policy'));
+        // ...but only the form pages may be framed.
         $login = $this->get(route('login'));
         $this->assertStringContainsString("frame-ancestors 'none'", (string) $login->headers->get('Content-Security-Policy'));
         $this->assertSame('DENY', $login->headers->get('X-Frame-Options'));

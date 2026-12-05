@@ -66,11 +66,11 @@
             @endif
             <button type="button" class="link-button" wire:click="clearSelection">{{ __('Clear the selection') }}</button>
             <div class="scans__bulk-actions">
-                <x-ui::button size="sm" icon="scale" wire:click="compare" :disabled="$selectedCount < 2 || $selectedCount > ScanList::MAX_COMPARED">{{ __('Compare') }}</x-ui::button>
-                <x-ui::button size="sm" variant="outline" icon="star" wire:click="pinSelected(true)" target="pinSelected">{{ __('Pin') }}</x-ui::button>
-                <x-ui::button size="sm" variant="outline" icon="star" wire:click="pinSelected(false)" target="pinSelected">{{ __('Unpin') }}</x-ui::button>
-                <x-ui::button size="sm" variant="danger" icon="stop-circle" wire:click="cancelSelected" wire:confirm="{{ __('Stop the selected analyses that are waiting or running?') }}" target="cancelSelected">{{ __('Stop') }}</x-ui::button>
-                <x-ui::button size="sm" variant="danger" icon="trash" wire:click="deleteSelected" wire:confirm="{{ __('Delete the selected analyses for good?') }}" target="deleteSelected">{{ __('Delete') }}</x-ui::button>
+                <x-ui::icon-button square variant="primary" icon="scale" :label="__('Compare')" wire:click="compare" :disabled="$selectedCount < 2 || $selectedCount > ScanList::MAX_COMPARED" />
+                <x-ui::icon-button square variant="star" icon="star" :label="__('Pin')" wire:click="pinSelected(true)" />
+                <x-ui::icon-button square variant="star" icon="star" :solid="true" :label="__('Unpin')" wire:click="pinSelected(false)" />
+                <x-ui::icon-button square variant="danger" icon="stop-circle" :label="__('Stop')" wire:click="cancelSelected" wire:confirm="{{ __('Stop the selected analyses that are waiting or running?') }}" />
+                <x-ui::icon-button square variant="danger" icon="trash" :label="__('Delete')" wire:click="deleteSelected" wire:confirm="{{ __('Delete the selected analyses for good?') }}" />
             </div>
         </div>
     @endif
@@ -102,11 +102,11 @@
                     </span>
                 </span>
                 <span class="scans__row-actions">
-                    <x-ui::icon-button icon="star" :solid="$pinned" :active="$pinned" :label="$pinned ? __('Unpin') : __('Pin')" wire:click="pin('{{ $scan['id'] }}', {{ $pinned ? 'false' : 'true' }})" />
+                    <x-ui::icon-button variant="star" icon="star" :solid="$pinned" :active="$pinned" :label="$pinned ? __('Unpin') : __('Pin')" wire:click="pin('{{ $scan['id'] }}', {{ $pinned ? 'false' : 'true' }})" />
                     @if ($running)
-                        <x-ui::icon-button icon="stop-circle" :label="__('Stop')" wire:click="cancel('{{ $scan['id'] }}')" wire:confirm="{{ __('Stop this analysis?') }}" />
+                        <x-ui::icon-button variant="danger" icon="stop-circle" :label="__('Stop')" wire:click="cancel('{{ $scan['id'] }}')" wire:confirm="{{ __('Stop this analysis?') }}" />
                     @endif
-                    <x-ui::icon-button icon="trash" :label="__('Delete')" wire:click="delete('{{ $scan['id'] }}')" wire:confirm="{{ __('Delete this analysis for good?') }}" />
+                    <x-ui::icon-button variant="danger" icon="trash" :label="__('Delete')" wire:click="delete('{{ $scan['id'] }}')" wire:confirm="{{ __('Delete this analysis for good?') }}" />
                 </span>
             </div>
         @empty

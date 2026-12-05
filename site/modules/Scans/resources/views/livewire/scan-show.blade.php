@@ -5,12 +5,12 @@
             <x-ui::icon-button square icon="arrow-left" :label="__('My scans')" :href="route('scans.index')" wire:navigate.hover />
             @unless ($unavailable)
                 @php $pinned = (bool) ($scan['pinned'] ?? false); $finished = ! $running && ($scan['status'] ?? null) === 'done'; @endphp
-                <x-ui::icon-button square icon="star" :solid="$pinned" :active="$pinned" :label="$pinned ? __('Unpin') : __('Pin')" wire:click="pin({{ $pinned ? 'false' : 'true' }})" />
+                <x-ui::icon-button square variant="star" icon="star" :solid="$pinned" :active="$pinned" :label="$pinned ? __('Unpin') : __('Pin')" wire:click="pin({{ $pinned ? 'false' : 'true' }})" />
                 @if ($finished)
                     <x-scans::pdf-button />
                     <x-scans::analysis-switch :history="$history" :current="$scan['id']" :query="$complete ? ['vue' => 'complete'] : []" />
                 @endif
-                <x-ui::icon-button square icon="trash" :label="__('Delete')" wire:click="delete" wire:confirm="{{ $running ? __('Stop and delete this analysis for good?') : __('Delete this analysis for good?') }}" />
+                <x-ui::icon-button square variant="danger" icon="trash" :label="__('Delete')" wire:click="delete" wire:confirm="{{ $running ? __('Stop and delete this analysis for good?') : __('Delete this analysis for good?') }}" />
             @endunless
         </x-slot:actions>
     </x-scans::scan-header>
@@ -25,7 +25,7 @@
         <x-ui::alert tone="error">{{ __('The analysis failed. Start it again in a moment.') }}</x-ui::alert>
     @else
         {{-- Whatever the report below: the overall quality, the progress over time and the written analysis. --}}
-        <x-scans::scan-summary :scan="$scan" :report="$report" :history="$history" :current="$scan['id']" :query="$complete ? ['vue' => 'complete'] : []" />
+        <x-scans::scan-summary :scan="$scan" :report="$report" :history="$history" :chart="$chart" :current="$scan['id']" :query="$complete ? ['vue' => 'complete'] : []" />
 
         @if ($isAdmin)
             <nav class="segmented segmented--tabs" aria-label="{{ __('Report') }}">

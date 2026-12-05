@@ -20,9 +20,8 @@ return [
 
     // Interface languages (code => name in its own language). English is the source of every text, so it needs no
     // file; adding a language = one resources/lang/<code>.json per module (docs/LANGUAGES.md). The default language
-    // is APP_LOCALE. XIAHDEH_LOCALE_DETECT=true also follows the visitor's browser language when nothing was chosen.
+    // is the browser's language when nothing was chosen (French if the browser asks for it, English otherwise).
     'locales' => ['fr' => 'Français', 'en' => 'English'],
-    'detect_locale' => env('XIAHDEH_LOCALE_DETECT', false),
 
     // Reverse proxies whose X-Forwarded-* headers are trusted: * (all), or a comma separated list of IPs/CIDRs.
     // Empty by default: set it only when the app really is behind a proxy (VPS with Caddy).
@@ -69,7 +68,7 @@ return [
         'ancestors' => array_values(array_filter(preg_split('/[\s,]+/', (string) env('XIAHDEH_EMBED_ANCESTORS', 'https://www.xiahdeh.com https://xiahdeh.com')) ?: [])),
     ],
 
-    // Cloudflare Turnstile, the anti-robot check of the public form. Without both keys the form refuses every scan.
+    // Cloudflare Turnstile, the anti-robot check of the public form (without both keys it refuses every scan) and of the signed-in scan form (without both keys it is skipped).
     'turnstile' => [
         'site_key' => env('TURNSTILE_SITE_KEY'),
         'secret' => env('TURNSTILE_SECRET_KEY'),

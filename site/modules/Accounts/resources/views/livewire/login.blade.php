@@ -9,7 +9,7 @@
 
                 <form method="post" wire:submit="verify" class="stack" novalidate>
                     <x-ui::field :label="__('Code')" name="code" wire:model="code" inputmode="numeric" autocomplete="one-time-code" maxlength="12" autofocus required />
-                    <x-ui::button type="submit" block target="verify">{{ __('Verify') }}</x-ui::button>
+                    <x-ui::button icon="check" type="submit" block target="verify">{{ __('Verify') }}</x-ui::button>
                 </form>
 
                 <div class="auth-links">
@@ -30,7 +30,7 @@
                     <x-ui::field label="{{ __('E-mail') }}" name="email" type="email" wire:model="email" autocomplete="email" autofocus required />
                     <x-ui::field label="{{ __('Password') }}" name="password" type="password" wire:model="password" autocomplete="current-password" required />
                     <x-ui::switch :label="__('Keep me signed in')" wire:model="remember" />
-                    <x-ui::button type="submit" block target="login">{{ __('Log in') }}</x-ui::button>
+                    <x-ui::button icon="arrow-right-on-rectangle" type="submit" block target="login">{{ __('Log in') }}</x-ui::button>
                 </form>
 
                 <div class="auth-links">

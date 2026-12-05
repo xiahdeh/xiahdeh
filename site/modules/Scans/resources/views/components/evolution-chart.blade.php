@@ -71,8 +71,8 @@
                 @php $value = $p['scores']['quality'] ?? null; @endphp
                 @if ($value !== null)
                     <div id="tip-{{ $i }}" hidden role="group" aria-label="{{ $long($p) }}"
-                         @class(['scans__tip', 'scans__tip--start' => $x($i) / $w < 0.22, 'scans__tip--end' => $x($i) / $w > 0.78, 'scans__tip--below' => $y($value) / $h < 0.5])
-                         style="left: {{ round($x($i) / $w * 100, 2) }}%; top: {{ round($y($value) / $h * 100, 2) }}%">
+                         @class(['scans__tip', 'scans__tip--below' => $y($value) / $h < 0.5])
+                         data-x="{{ round($x($i) / $w * 100, 2) }}" style="left: {{ round($x($i) / $w * 100, 2) }}%; top: {{ round($y($value) / $h * 100, 2) }}%">
                         <strong>{{ $long($p) }}</strong>
                         <dl>
                             @foreach ($series as $s)

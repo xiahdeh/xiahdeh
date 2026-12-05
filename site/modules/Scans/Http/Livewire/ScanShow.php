@@ -8,6 +8,7 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Modules\Accounts\Domain\Models\User;
 use Modules\Scans\Domain\Actions\ManageScans;
+use Modules\Scans\Domain\Support\ChartWindow;
 use Modules\Scans\Domain\Support\Engine;
 use Modules\Scans\Domain\Support\EngineException;
 use Modules\Scans\Domain\Support\ReportData;
@@ -49,6 +50,19 @@ class ScanShow extends Component
     #[Url(as: 'filtre', except: 'failed')]
     public string $filter = 'failed';
 
+    /** The period of the progress chart (see ChartWindow), how many periods back, and the two dates of a custom period. */
+    #[Url(as: 'periode', except: ChartWindow::DEFAULT)]
+    public string $range = ChartWindow::DEFAULT;
+
+    #[Url(as: 'decalage', except: 0)]
+    public int $shift = 0;
+
+    #[Url(as: 'du', except: '')]
+    public string $from = '';
+
+    #[Url(as: 'au', except: '')]
+    public string $to = '';
+
     public function mount(string $id, Engine $engine): void
     {
         $this->id = $id;
@@ -65,6 +79,21 @@ class ScanShow extends Component
         $this->tool = in_array($this->tool, ReportData::TOOL_ORDER, true) ? $this->tool : '';
         $this->device = $this->device === 'desktop' ? 'desktop' : 'mobile';
         $this->filter = in_array($this->filter, self::FILTERS, true) ? $this->filter : 'failed';
+        $this->range = ChartWindow::range($this->range);
+        $this->shift = max(0, min($this->shift, 520));
+    }
+
+    public function updatedRange(): void
+    {
+        $this->shift = 0;
+        $this->normalize();
+    }
+
+    /** The arrows of the chart: 1 = one period further into the past, -1 = one period back toward today. */
+    public function shiftChart(int $direction): void
+    {
+        $this->shift += $direction <=> 0;
+        $this->normalize();
     }
 
     public function setView(string $view): void
@@ -217,6 +246,7 @@ class ScanShow extends Component
             'scan' => $scan,
             'report' => $report,
             'history' => $data['history'],
+            'chart' => ChartWindow::apply($data['history'], $this->range, $this->shift, $this->from, $this->to, $scan['id'] ?? null),
             'tags' => ScanTags::for($scan, true, $this->ownerName($scan), is_string($report['engineVersion'] ?? null) ? $report['engineVersion'] : null),
             'unavailable' => $data['unavailable'],
             'running' => in_array($scan['status'] ?? null, ['queued', 'running'], true),

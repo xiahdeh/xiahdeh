@@ -4,6 +4,7 @@ namespace Modules\Scans\Tests;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Livewire\Livewire;
 use Modules\Accounts\Domain\Factories\UserFactory;
@@ -18,6 +19,12 @@ use Tests\TestCase;
 class ScansTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['xiahdeh.turnstile' => ['site_key' => null, 'secret' => null]]);   // the signed-in form skips the check without keys (one test turns it on)
+    }
 
     private const ID = '0123456789abcdef0123456789abcdef';
 
@@ -45,7 +52,7 @@ class ScansTest extends TestCase
 
         Livewire::actingAs(UserFactory::new()->admin()->create())->test(NewScan::class)
             ->set('address', 'example.com')
-            ->call('start')
+            ->call('submit')
             ->assertRedirect(route('scans.show', ['id' => self::ID]));
 
         Http::assertSent(fn (Request $request) => $request->url() === 'http://engine.test/v1/scans'
@@ -60,11 +67,11 @@ class ScansTest extends TestCase
 
         Livewire::actingAs(UserFactory::new()->admin()->create())->test(NewScan::class)
             ->set('address', 'not a url')
-            ->call('start')
+            ->call('submit')
             ->assertHasErrors('address');
         Livewire::actingAs(UserFactory::new()->admin()->create())->test(NewScan::class)
             ->set('address', 'ftp://example.com')
-            ->call('start')
+            ->call('submit')
             ->assertHasErrors('address');
 
         Http::assertNothingSent();
@@ -76,7 +83,7 @@ class ScansTest extends TestCase
 
         Livewire::actingAs(UserFactory::new()->admin()->create())->test(NewScan::class)
             ->set('address', 'http://intranet.local')
-            ->call('start')
+            ->call('submit')
             ->assertHasErrors('address')
             ->assertSee('does not point to a public website');
     }
@@ -87,7 +94,7 @@ class ScansTest extends TestCase
 
         Livewire::actingAs(UserFactory::new()->admin()->create())->test(NewScan::class)
             ->set('address', 'example.com')
-            ->call('start')
+            ->call('submit')
             ->assertHasErrors('address')
             ->assertSee('not available right now');
     }
@@ -248,6 +255,7 @@ class ScansTest extends TestCase
         $middle = ['id' => str_repeat('2', 32), 'finishedAt' => 1_794_500_000_000, 'scores' => ['quality' => 70, 'responsibility' => 70, 'performance' => 91, 'security' => 40]];
         $current = ['id' => self::ID, 'finishedAt' => 1_795_000_060_000, 'scores' => $this->scan()['scores']];
         Http::fake(['engine.test/v1/scans/*' => Http::response(['scan' => $this->scan(), 'report' => [], 'history' => [$older, $middle, $current]])]);
+        $this->travelTo(Carbon::createFromTimestamp(1_795_100_000));   // the default period is the last month
 
         $html = $this->actingAs(UserFactory::new()->admin()->create())->get(route('scans.show', ['id' => self::ID]))->assertOk()->getContent();
 
@@ -261,7 +269,8 @@ class ScansTest extends TestCase
         $this->assertStringContainsString('class="dropdown__panel scans__switch"', $html);     // the header button lists the analyses of the address...
         $this->assertStringContainsString('href="'.route('scans.show', ['id' => $older['id']]).'"', $html);   // ...each opens that analysis
         $this->assertStringContainsString('aria-current="page"', $html);
-        $this->assertStringNotContainsString('<select', $html, 'no list to compare any more: the chart says it');
+        $this->assertStringContainsString('id="chart-range"', $html, 'the period of the chart can be chosen');
+        $this->assertStringContainsString('shiftChart(1)', $html);
         $this->assertStringNotContainsString('▲', $html);
     }
 

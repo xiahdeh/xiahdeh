@@ -5,6 +5,7 @@ namespace Modules\Core\Http\Middleware;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Vite;
+use Modules\Core\Support\Turnstile;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -55,7 +56,8 @@ class SecurityHeaders
     private function policy(string $nonce, ?array $embed): string
     {
         $extra = (array) config('xiahdeh.csp.extra', []);
-        if (in_array('turnstile', $embed ?? [], true)) {
+        // Also on signed-in pages: the forms there load the widget after a wire:navigate, which keeps the policy of the first page loaded.
+        if (in_array('turnstile', $embed ?? [], true) || Turnstile::enabled()) {
             $extra['script-src'][] = 'https://challenges.cloudflare.com';
             $extra['frame-src'][] = 'https://challenges.cloudflare.com';
         }

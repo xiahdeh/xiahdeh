@@ -59,8 +59,8 @@
                     <span>{{ __('Active: the analysis runs by itself at the chosen times.') }}</span>
                 </label>
                 <div class="row">
-                    <x-ui::button type="submit" target="save">{{ __('Save') }}</x-ui::button>
-                    <x-ui::button variant="secondary" wire:click="close">{{ __('Cancel') }}</x-ui::button>
+                    <x-ui::button icon="check" type="submit" target="save">{{ __('Save') }}</x-ui::button>
+                    <x-ui::button icon="x-mark" variant="secondary" wire:click="close">{{ __('Cancel') }}</x-ui::button>
                 </div>
             </form>
         </x-ui::card>
@@ -74,10 +74,10 @@
             @endif
             <button type="button" class="link-button" wire:click="clearSelection">{{ __('Clear the selection') }}</button>
             <div class="scans__bulk-actions">
-                <x-ui::button size="sm" variant="outline" icon="pause" wire:click="bulk('pause')" target="bulk">{{ __('Pause') }}</x-ui::button>
-                <x-ui::button size="sm" variant="outline" icon="play" wire:click="bulk('resume')" target="bulk">{{ __('Resume') }}</x-ui::button>
-                <x-ui::button size="sm" variant="outline" icon="bolt" wire:click="bulk('run')" wire:confirm="{{ __('Run the selected analyses now?') }}" target="bulk">{{ __('Run now') }}</x-ui::button>
-                <x-ui::button size="sm" variant="danger" icon="trash" wire:click="bulk('delete')" wire:confirm="{{ __('Delete the selected schedules? Past analyses are kept.') }}" target="bulk">{{ __('Delete') }}</x-ui::button>
+                <x-ui::icon-button square icon="pause" :label="__('Pause')" wire:click="bulk('pause')" />
+                <x-ui::icon-button square icon="play-pause" :label="__('Resume')" wire:click="bulk('resume')" />
+                <x-ui::icon-button square variant="primary" icon="play" :label="__('Run now')" wire:click="bulk('run')" wire:confirm="{{ __('Run the selected analyses now?') }}" />
+                <x-ui::icon-button square variant="danger" icon="trash" :label="__('Delete')" wire:click="bulk('delete')" wire:confirm="{{ __('Delete the selected schedules? Past analyses are kept.') }}" />
             </div>
         </div>
     @endif
@@ -110,10 +110,10 @@
                     @if ($schedule['lastScanId'])
                         <x-ui::icon-button icon="eye" :label="__('Last analysis')" :href="route('scans.show', ['id' => $schedule['lastScanId']])" wire:navigate.hover />
                     @endif
-                    <x-ui::icon-button icon="play" :label="__('Run now')" wire:click="runNow('{{ $schedule['id'] }}')" wire:confirm="{{ __('Run this analysis now?') }}" />
+                    <x-ui::icon-button variant="primary" icon="play" :label="__('Run now')" wire:click="runNow('{{ $schedule['id'] }}')" wire:confirm="{{ __('Run this analysis now?') }}" />
                     <x-ui::icon-button :icon="$schedule['active'] ? 'pause' : 'play-pause'" :label="$schedule['active'] ? __('Pause') : __('Resume')" wire:click="toggle('{{ $schedule['id'] }}')" />
                     <x-ui::icon-button icon="pencil-square" :label="__('Edit')" wire:click="edit('{{ $schedule['id'] }}')" />
-                    <x-ui::icon-button icon="trash" :label="__('Delete')" wire:click="delete('{{ $schedule['id'] }}')" wire:confirm="{{ __('Delete this schedule? Past analyses are kept.') }}" />
+                    <x-ui::icon-button variant="danger" icon="trash" :label="__('Delete')" wire:click="delete('{{ $schedule['id'] }}')" wire:confirm="{{ __('Delete this schedule? Past analyses are kept.') }}" />
                 </span>
             </div>
         @empty

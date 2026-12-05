@@ -23,7 +23,7 @@ class FrenchLocaleTest extends TestCase
 
     public function test_pages_render_in_french_when_the_locale_is_french(): void
     {
-        app()->setLocale('fr');
+        $this->withHeader('Accept-Language', 'fr-FR,fr;q=0.9,en;q=0.5');   // the browser asks for French: nothing else to choose
 
         $this->get(route('login'))->assertOk()->assertSee('Bon retour')->assertDontSee('Welcome back');
 

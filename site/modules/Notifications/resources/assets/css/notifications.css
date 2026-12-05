@@ -4,7 +4,7 @@
 .notif-row { display: flex; align-items: center; gap: var(--spacer-1); border-bottom: 1px solid var(--line-color); padding-right: var(--spacer-1-50); }
 .notif-row.is-unread { background: var(--primary-tint); }
 .notif-row:hover { background: var(--tertiary-color); }
-.notif-row__actions { display: flex; flex: none; gap: var(--spacer-1); }
+.notif-row__actions { display: flex; flex: none; gap: var(--spacer-1-50); }
 .notif { display: grid; flex: 1; min-width: 0; gap: 0.2rem; padding: var(--spacer-1) var(--spacer-1-50); border: 0; background: transparent; text-align: left; color: var(--black-color); }
 .notif-row.is-unread .notif__title::before { content: ""; display: inline-block; width: 0.9rem; height: 0.9rem; margin-right: 0.8rem; border-radius: 50%; background: var(--primary-color); }
 .notif__title { font-weight: 700; }

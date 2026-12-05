@@ -9,8 +9,10 @@ use Modules\Scans\Domain\Support\ScanAccess;
 /** Asks the engine to scan addresses typed by a signed-in user, tagged with that user. The engine re-validates them (public host, SSRF guards). */
 final class StartScan
 {
-    /** Addresses of one bulk import. */
-    public const MAX_BULK = 200;
+    /** Addresses of one list: a member's limit, and an administrator's (the engine refuses more than 500 in one request). */
+    public const MAX_BULK_MEMBER = 10;
+
+    public const MAX_BULK_ADMIN = 500;
 
     public function __construct(private readonly Engine $engine) {}
 
@@ -33,13 +35,13 @@ final class StartScan
     }
 
     /**
-     * Many addresses (one per line, any separator) at once.
+     * Many addresses (one per line, any separator) at once, the first $max of them.
      *
      * @return array{accepted: int, rejected: list<string>} the addresses the engine refused
      *
      * @throws EngineException
      */
-    public function bulk(string $text): array
+    public function bulk(string $text, int $max = self::MAX_BULK_MEMBER): array
     {
         $urls = [];
         $rejected = [];
@@ -55,7 +57,7 @@ final class StartScan
             return ['accepted' => 0, 'rejected' => $rejected];
         }
 
-        $result = $this->engine->createBulk(array_slice(array_values($urls), 0, self::MAX_BULK), ScanAccess::owner());
+        $result = $this->engine->createBulk(array_slice(array_values($urls), 0, $max), ScanAccess::owner());
 
         return [
             'accepted' => count($result['accepted']),

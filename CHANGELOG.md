@@ -3,6 +3,24 @@
 Versions au format `YYYY.MM.DD[.n]`. Le moteur (`api/`) suit `api/package.json` ; le site (`site/`) affiche la date de son dernier fichier modifié.
 L'historique d'avant le redémarrage est dans `BACKUP/CHANGELOG.md` (versions jusqu'à 2026.11.17.5, plugin WordPress compris).
 
+## 2026.12.05.4 — Langue du navigateur, formulaire repensé, graphique par période, boutons en icônes
+
+### API (`api/`, version `2026.12.05.4`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.4`)
+- **Langue** : par défaut, celle du navigateur (français si le navigateur est en français, sinon anglais) ; le réglage `XIAHDEH_LOCALE_DETECT` disparaît (détection toujours active). Le choix de langue est retiré du formulaire de nouvelle analyse (le rapport suit la langue de l'interface ; le menu permet de la changer).
+- **Nouvelle analyse** : un seul formulaire pour les deux modes, même largeur : adresse + bouton, « Envoyer le rapport à » (administrateur, sans cadre), Turnstile, puis un unique bouton de bascule « Plusieurs analyses » / « Une seule analyse ». Mode liste ouvert à tous : 10 adresses pour un membre, illimité (500, plafond du moteur) pour l'administrateur ; changer de mode sans rien saisir n'affiche aucune erreur. Le **Turnstile** protège désormais aussi ce formulaire (ignoré si les clés sont absentes) et la CSP autorise Cloudflare Turnstile sur toutes les pages quand les clés sont définies. Les outils sous le formulaire sont des pastilles bleues comme dans Analyses.
+- **Suivi** : étape en cours en noir (point qui pulse, texte gras), étape finie en bleu (point et texte gras).
+- **Évolution dans le temps** : filtre de période (1 semaine, 1 mois par défaut, 3, 6, 9 mois, 1 an, plage précise), flèches gauche/droite pour naviguer dans le passé, l'analyse affichée reste toujours visible ; l'infobulle ne déborde plus du graphique.
+- **Mise en page mobile** : retrait de `viewport-fit=cover` (la barre du bas restait flottante sur Android en plein écran), barre simplifiée ; même écart entre les icônes de l'en-tête (notifications, menu) que dans les barres d'action.
+- **Boutons** : variantes de couleur sur les boutons-icône (principal, rouge, favori jaune) ; tous les boutons textuels ont une icône (Enregistrer, Annuler, connexion, etc.) ; barres d'actions des listes (analyses, plannings, membres) et de la page Notifications réduites aux icônes ; suppression de toutes les notifications = bouton direct.
+- Notifications : plus de débordement dans la zone « … ».
+- Tests : `ChartWindowTest`, `ManagementTest`/`ScansTest`/`VisitorTest`/`LocaleTest`/`FrenchLocaleTest` adaptés.
+
+### Infra
+- Aucune montée de version aujourd'hui en plus de l'audit du .3 (rien d'outdated). À noter : la migration `email_changes` du .3 doit tourner sur les bases locales (`php artisan migrate`).
+
 ## 2026.12.05.3 — Compte complet, formulaire à puces, suivi par pilier, heure de Paris
 
 ### API (`api/`, version `2026.12.05.3`)

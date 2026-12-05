@@ -15,7 +15,7 @@
     <x-ui::card :title="__('Registrations')" icon="user-plus">
         <div class="row row--between">
             <p>{{ $registrationOpen ? __('Open: anybody can ask for an account, it waits for your approval.') : __('Closed: only you create accounts.') }}</p>
-            <x-ui::button variant="outline" wire:click="toggleRegistration" target="toggleRegistration">{{ $registrationOpen ? __('Close registrations') : __('Open registrations') }}</x-ui::button>
+            <x-ui::button icon="user-plus" variant="outline" wire:click="toggleRegistration" target="toggleRegistration">{{ $registrationOpen ? __('Close registrations') : __('Open registrations') }}</x-ui::button>
         </div>
     </x-ui::card>
 
@@ -28,7 +28,7 @@
                     <x-ui::field type="select" :label="__('Role')" name="newRole" wire:model="newRole" :options="collect(UserRole::cases())->mapWithKeys(fn ($r) => [$r->value => $r->label()])->all()" />
                 </div>
                 <p class="muted small">{{ __('The user receives a link to choose a password.') }}</p>
-                <div><x-ui::button type="submit" target="create">{{ __('Create the account') }}</x-ui::button></div>
+                <div><x-ui::button icon="user-plus" type="submit" target="create">{{ __('Create the account') }}</x-ui::button></div>
             </form>
         </x-ui::card>
     @endif
@@ -54,23 +54,23 @@
                 @unless ($user->is(auth()->user()))
                     <div class="admin__actions">
                         @if (in_array($user->status, [MemberStatus::Pending, MemberStatus::Rejected], true))
-                            <x-ui::button size="sm" icon="check" wire:click="approve({{ $user->id }})" target="approve">{{ __('Approve') }}</x-ui::button>
+                            <x-ui::icon-button square variant="primary" icon="check" :label="__('Approve')" wire:click="approve({{ $user->id }})" />
                             @if ($user->status === MemberStatus::Pending)
-                                <x-ui::button size="sm" variant="danger" icon="no-symbol" wire:click="ask({{ $user->id }}, 'reject')">{{ __('Refuse') }}</x-ui::button>
+                                <x-ui::icon-button square variant="danger" icon="x-mark" :label="__('Refuse')" wire:click="ask({{ $user->id }}, 'reject')" />
                             @endif
                         @else
                             @if ($user->status === MemberStatus::Active)
-                                <x-ui::button size="sm" variant="danger" icon="no-symbol" wire:click="ask({{ $user->id }}, 'suspend')">{{ __('Suspend') }}</x-ui::button>
+                                <x-ui::icon-button square variant="danger" icon="no-symbol" :label="__('Suspend')" wire:click="ask({{ $user->id }}, 'suspend')" />
                             @else
-                                <x-ui::button size="sm" variant="outline" icon="check" wire:click="toggleSuspension({{ $user->id }})" target="toggleSuspension">{{ __('Reactivate') }}</x-ui::button>
+                                <x-ui::icon-button square variant="primary" icon="check-circle" :label="__('Reactivate')" wire:click="toggleSuspension({{ $user->id }})" />
                             @endif
-                            <x-ui::button size="sm" variant="secondary" icon="shield-check" wire:click="toggleRole({{ $user->id }})" target="toggleRole">{{ $user->isAdministrator() ? __('Make a user') : __('Make an administrator') }}</x-ui::button>
+                            <x-ui::icon-button square icon="shield-check" :label="$user->isAdministrator() ? __('Make a user') : __('Make an administrator')" wire:click="toggleRole({{ $user->id }})" />
                         @endif
                         @if ($user->status === MemberStatus::Active)
                             <x-ui::icon-button square icon="key" :label="__('Send a password link')" wire:click="sendPasswordLink({{ $user->id }})" wire:confirm="{{ __('Send this person a link to choose a new password?') }}" />
                         @endif
                         <x-ui::icon-button square icon="envelope" :label="__('Change the sign-in e-mail')" wire:click="ask({{ $user->id }}, 'email')" />
-                        <x-ui::button size="sm" variant="danger" icon="trash" wire:click="delete({{ $user->id }})" wire:confirm="{{ __('Delete this account and all its analyses for good?') }}" target="delete">{{ __('Delete') }}</x-ui::button>
+                        <x-ui::icon-button square variant="danger" icon="trash" :label="__('Delete')" wire:click="delete({{ $user->id }})" wire:confirm="{{ __('Delete this account and all its analyses for good?') }}" />
                     </div>
                 @endunless
             </div>
@@ -82,8 +82,8 @@
                         <x-ui::field type="textarea" :label="__('Reason (optional)')" name="reason" wire:model="reason" :hint="__('The person reads it in the e-mail they receive.')" />
                     @endif
                     <div class="row">
-                        <x-ui::button size="sm" type="submit" :variant="$askAction === 'email' ? 'primary' : 'danger'" target="reject,toggleSuspension,changeEmail">{{ ['reject' => __('Refuse the account'), 'suspend' => __('Suspend the account'), 'email' => __('Change the e-mail')][$askAction] }}</x-ui::button>
-                        <x-ui::button size="sm" variant="ghost" wire:click="cancelAsk">{{ __('Cancel') }}</x-ui::button>
+                        <x-ui::button size="sm" type="submit" :icon="$askAction === 'email' ? 'envelope' : 'no-symbol'" :variant="$askAction === 'email' ? 'primary' : 'danger'" target="reject,toggleSuspension,changeEmail">{{ ['reject' => __('Refuse the account'), 'suspend' => __('Suspend the account'), 'email' => __('Change the e-mail')][$askAction] }}</x-ui::button>
+                        <x-ui::button icon="x-mark" size="sm" variant="ghost" wire:click="cancelAsk">{{ __('Cancel') }}</x-ui::button>
                     </div>
                 </form>
             @endif

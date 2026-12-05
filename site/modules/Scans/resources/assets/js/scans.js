@@ -67,8 +67,21 @@ document.addEventListener('alpine:init', () => {
                 this.sync();
             }
         },
+        // The box is centred on its point, then pushed back inside the chart: it never goes past the edge of the window.
+        place(tip) {
+            const room = this.$root.querySelector('.scans__chart-plot').clientWidth;
+            const width = tip.offsetWidth;
+            const left = Math.max(0, Math.min(room - width, (parseFloat(tip.dataset.x) / 100) * room - width / 2));
+            tip.style.left = left + 'px';
+            tip.style.setProperty('--tx', '0px');
+        },
         sync() {
-            this.$root.querySelectorAll('.scans__tip').forEach((tip) => { tip.hidden = tip.id !== this.openId; });
+            this.$root.querySelectorAll('.scans__tip').forEach((tip) => {
+                tip.hidden = tip.id !== this.openId;
+                if (!tip.hidden) {
+                    this.place(tip);
+                }
+            });
             this.$root.querySelectorAll('.scans__chart-hit').forEach((hit) => hit.setAttribute('aria-expanded', hit.dataset.tip === this.openId ? 'true' : 'false'));
         },
     }));
