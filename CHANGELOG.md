@@ -3,6 +3,119 @@
 Versions au format `YYYY.MM.DD[.n]`. Le moteur (`api/`) suit `api/package.json` ; le site (`site/`) affiche la date de son dernier fichier modifié.
 L'historique d'avant le redémarrage est dans `BACKUP/CHANGELOG.md` (versions jusqu'à 2026.11.17.5, plugin WordPress compris).
 
+## 2026.12.05.12 — Listes, plannings et graphique retouchés
+
+### API (`api/`, version `2026.12.05.12`)
+- `GET /v1/scans` : nouveau paramètre `q_owner` (propriétaires, séparés par des virgules, 50 au plus) : avec `q`, leurs scans correspondent aussi à la recherche, même si l'URL et l'e-mail ne contiennent pas le texte. Documenté (`openapi.yaml`, `README.md`) et testé.
+
+### Site (`site/`, version `2026.12.05.12`)
+- **Analyses** : la note globale (hexagone, même hauteur que les boutons) passe à côté du bouton favori, au-dessus de lui sur tablette et téléphone ; la bulle d'état et le nom sont centrés verticalement ; toute la ligne ouvre l'analyse. Le champ de recherche devient « Site internet, courriel ou utilisateur… » (la recherche trouve aussi les analyses d'un compte par son nom ou son e-mail, administrateur) ; le filtre « Filtrer par utilisateur… » devient « Utilisateur » et, sur tablette et téléphone, les deux filtres se partagent la ligne à 50 %.
+- **Planification** : boutons sur une seule ligne dans l'ordre Lancer maintenant (éclair), Modifier, Pause / Reprendre (un seul bouton, selon l'état), Supprimer ; l'œil disparaît, toute la ligne ouvre la dernière analyse (quand il y en a une).
+- **Boutons « Nouvelle analyse » et « Nouvelle planification »** en pleine largeur sur tablette et téléphone.
+- **Évolution dans le temps** (tablette, téléphone) : la liste des périodes occupe toute la largeur ; le détail d'un point s'affiche centré sous le graphique, toujours au même endroit, pour qu'il ne bouge plus en passant à l'analyse suivante ou précédente.
+- **Encart « Besoin d'aide… »** : icône, texte et bouton centrés sur tablette et téléphone.
+
+### Infra
+- Rien à monter (audit propre le même jour).
+
+## 2026.12.05.11 — Listes plus sobres, favoris en fond plein
+
+### API (`api/`, version `2026.12.05.11`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.11`)
+- **Favoris** : le bouton étoile activé a un fond plein jaune et une icône blanche (liste et page d'une analyse) ; la petite étoile à côté de l'état « Terminée » disparaît de la liste (le bouton suffit).
+- **Listes d'analyses et de plannings** : plus de badge d'état (« Terminée »…) mais une petite bulle de la couleur de l'état avant le nom (verte terminée, rouge échouée, bleue en cours avec son pourcentage à côté du nom, orange en attente, grise annulée ; plannings : verte active, grise en pause), avec le libellé en infobulle et pour les lecteurs d'écran. Sur tablette et téléphone, les boutons d'action sont empilés à droite, les uns sous les autres ; sous 478 px la note passe au-dessus du texte pour laisser de la place (vérifié à 300 px).
+
+### Infra
+- Rien à monter (audit propre le même jour).
+
+## 2026.12.05.10 — Page Système triée par ordre alphabétique
+
+### API (`api/`, version `2026.12.05.10`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.10`)
+- **Administration > Système** : les lignes de chaque pli (Sécurité, Serveur, Modules, Services, Auto-mise à jour, Versions, Composants, Failles) sont triées par ordre alphabétique (accents ignorés) ; les composants n'étaient plus classés « à traiter d'abord » : la puce d'état suffit à les repérer.
+- **Espace disque** (Système › Serveur) : OK à partir de 30 % libres, « Attention » de 20 à 30 %, « Problème » en dessous de 20 % (avant : 20 % et 10 %).
+
+### Infra
+- Audit du jour (`bin/audit.sh`) : rien à monter côté npm (0 vulnérabilité) ni composer (aucun avis), serveur à jour, pas de redémarrage en attente. Règle permanente : cet audit et les mises à jour se font à chaque push, y compris Laravel, paquets tiers et (plus tard) outils de scan.
+
+## 2026.12.05.9 — Un seul e-mail pour une liste d'analyses
+
+### API (`api/`, version `2026.12.05.9`)
+- **Listes** : les scans d'un même `POST /v1/scans/bulk` partagent un `batch` (renvoyé par la requête, filtre `batch` de `GET /v1/scans`, retiré de la vue visiteur). Chaque événement de webhook porte `batch` et `batchOpen` (analyses de la liste encore en attente ou en cours, relances comprises) : 0 sur le dernier. Annuler la dernière analyse en attente d'une liste envoie `scan.canceled`, pour que la liste puisse se clore. Migration : colonne `batch` + index. Contrat documenté (`openapi.yaml`, `README.md`).
+
+### Site (`site/`, version `2026.12.05.9`)
+- **Liste d'analyses avec destinataires** : un seul e-mail pour toute la liste, envoyé quand la dernière analyse est réglée (terminée, en échec ou annulée), avec un lien vers le rapport de chaque analyse (note et lettre). Une liste d'une seule analyse garde le rapport habituel avec son PDF ; une liste entièrement annulée n'envoie rien ; le message n'est envoyé qu'une fois même si le webhook est rejoué. Les cloches (une par analyse) ne changent pas.
+- **Anti-robot (Cloudflare Turnstile)** sur la connexion, la demande de compte et « mot de passe oublié » (composant commun `ChecksHumanity`, repris par le formulaire d'analyse) ; sans clés (développement) la vérification est sautée, une réponse refusée bloque le formulaire et relance le widget.
+- **Favoris** : « épingler / épinglé » devient « favori » partout dans l'interface (boutons, onglet, messages) ; le contrat du moteur garde `pin` / `pinned`.
+- **Formulaire de nouvelle analyse** : le champ des listes (puces) a le même remplissage latéral que les autres champs, le texte commence au même endroit partout.
+- **Espacements** : les groupes de boutons (pagination, formulaires, panneau latéral, flèches du graphique et de l'infobulle) utilisent tous le même écart que la barre d'action d'une analyse ; les icônes de boutons avaient déjà la même taille partout (vérifié).
+
+### Infra
+- **fail2ban installé sur le serveur** (jail `sshd`, 5 échecs en 10 min = 1 h de blocage par ufw) ; 990 tentatives ssh par jour étaient visibles dans les journaux.
+- **PHPUnit 12 → 13** (`phpunit/phpunit ^13.5`) : 272 tests verts, phpstan et pint propres.
+
+## 2026.12.05.8 — Mots de passe visibles, en-tête et formulaire harmonisés, barre du bas sur Firefox
+
+### API (`api/`, version `2026.12.05.8`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.8`)
+- **Mots de passe** : un œil afficher / masquer sur tous les champs mot de passe (connexion, inscription, nouveau mot de passe, mon compte), repris de caravane-immo (`passwordToggle`, libellés traduits, accessible au clavier).
+- **En-tête (téléphone et tablette)** : le logo a la même hauteur que les boutons ronds.
+- **Nouvelle analyse** : le texte et le texte indicatif des champs ont la même taille partout (le champ d'adresse seul gardait une police plus grande) ; les puces de « L'analyse se base sur : » sont centrées.
+- **Connexion** : les liens (mot de passe oublié, nouveau code, autre compte, retour) sont centrés.
+- **Menu Langue** : les drapeaux ont la largeur de l'icône Langue.
+- **Barre du bas (téléphone)** : Firefox pour Android déclare la barre système comme marge de sécurité en bas, ce qui ajoutait ~44 px de blanc sous les icônes ; cette marge n'est plus appliquée.
+
+### Infra
+- Aucun changement.
+
+## 2026.12.05.7 — Drapeaux dans le menu Langue, nettoyage du serveur
+
+### API (`api/`, version `2026.12.05.7`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.7`)
+- **Menu Langue** : le drapeau de chaque langue (SVG en ligne, car les drapeaux emoji ne s'affichent pas sous Windows) remplace le tiret, dans le menu du compte et sur la page de connexion. Nouveau composant `<x-ui::flag>`.
+
+### Infra
+- **Audit du 2026-12-05 (`bin/audit.sh`)** : moteur — rien d'obsolète, 0 vulnérabilité (Node 24.22.3). Site — `composer audit` propre ; seul PHPUnit 13 (majeur) est laissé de côté, à planifier. Serveur — système à jour, pas de redémarrage en attente, mises à jour de sécurité automatiques actives, ssh par clé seulement, pare-feu actif (22/80/443), site et moteur joignables seulement par Caddy, conteneurs sans privilèges, secrets en 600, certificat valide 58 jours. À traiter : **pas de fail2ban** (990 tentatives ssh en 24 h, sans effet puisque le mot de passe est refusé), **cache de build Docker de 6,9 Go** (disque à 79 %) et **Caddy vieux de 4 semaines**.
+- `server/deploy-remote.sh` tire maintenant aussi les images non construites (Caddy) avant de relancer et nettoie le cache de build de plus de 72 h et les images sans nom (les images `previous` du moteur restent pour le retour arrière).
+- `CLAUDE.md` : `bin/audit.sh` à chaque « maj » ou commit.
+- `bin/check.sh` refuse les scripts shell enregistrés en CRLF (ils cassaient le déploiement sur le serveur) ; `bin/deploy.sh` et `bin/audit.sh` retirent les retours chariot avant d'envoyer un script au serveur.
+
+## 2026.12.05.6 — Formulaire identique en mode simple et liste, plage de dates, flèches de l'infobulle, audit
+
+### API (`api/`, version `2026.12.05.6`)
+- `POST /v1/scans/bulk` accepte `recipients` (administrateur) : les adresses reçoivent le rapport de **chaque** scan de la liste, un e-mail par scan (documenté dans `openapi.yaml`). Test ajouté.
+
+### Site (`site/`, version `2026.12.05.6`)
+- **Nouvelle analyse** : le champ du mode simple est le même que celui de la liste (sans icône, même hauteur et même largeur) ; « Envoyer le rapport à » et le Turnstile sont communs aux deux modes (destinataires valables aussi pour une liste) ; libellés réservés aux lecteurs d'écran (placeholders pour tout le monde) ; aides « Appuyez sur Entrée après chaque site internet / courriel ou collez toute une liste. » ; onglets qui se partagent la largeur à 300 px.
+- **Évolution** : « Période personnalisée » montre toujours ses deux champs de date (calendrier du navigateur, du / au, préremplis sur le dernier mois), message si le début est après la fin ; les flèches déplacent aussi une plage personnalisée de sa propre durée (jamais au-delà d'aujourd'hui) ; l'infobulle d'un point a ses boutons précédent / suivant de part et d'autre d'« Ouvrir cette analyse » (centré), pour les écrans tactiles sans clavier.
+- **Mobile (≤ 767 px), fin des sauts de la barre du bas** : la page est une colonne de la hauteur de l'écran (en-tête, contenu qui est seul à défiler, barre du bas) ; la barre n'est plus `position: fixed`, donc la barre d'adresse du navigateur ne bouge plus et ne la fait plus sauter. Vérifié à 336 px (le document ne défile pas, barre à 640/640, navigation et panneau de notifications OK) ; à confirmer sur Android.
+- **Boutons-icône** : au survol, au focus et au clic, ils se remplissent de leur couleur et l'icône passe en blanc (bleu pour les neutres, rouge pour supprimer, jaune pour l'étoile qui se remplit).
+- Tests : plage personnalisée (champs, dates inversées, flèches), destinataires d'une liste.
+
+### Infra
+- **Audit en une commande** : `bash bin/audit.sh` (dépendances du moteur et du site + `server/audit.sh` sur le VPS : mises à jour système et de sécurité, redémarrage, ssh, pare-feu, ports, conteneurs, images, secrets, certificat, disque), en lecture seule.
+
+## 2026.12.05.5 — Onglets « Une analyse / Plusieurs analyses », durée des scans
+
+### API (`api/`, version `2026.12.05.5`)
+- **Durée des scans** : chaque scan terminé ajoute sa durée (du dernier démarrage à la fin) à un cumul tenu dans sa propre table (`scan_totals`, migration avec reprise des scans déjà terminés) : la purge des anciens scans ne change donc pas la moyenne. Nouvelle route admin `GET /v1/stats` → `{ completed, averageMs, totalMs }` (documentée dans `openapi.yaml` et `docs/README.md`). Rien n'est affiché : c'est une donnée interne, à reprendre plus tard comme argument.
+- Tests : durée moyenne inchangée après une purge, droits de `/v1/stats`.
+
+### Site (`site/`, version `2026.12.05.5`)
+- **Nouvelle analyse** : deux onglets sous le titre (« Une analyse » / « Plusieurs analyses »), accessibles (`tablist`), à la place du bouton de bascule sous le formulaire ; sous-titre « Analysez un ou plusieurs sites internet… » ; « L'analyse se base sur : » devant les outils. Mode « Plusieurs analyses » aligné sur le mode simple : libellé « Adresses de sites internet » réservé aux lecteurs d'écran, bouton « Analyser » avec sa loupe.
+
+### Infra
+- Migration SQLite du moteur (additive) appliquée au démarrage du moteur ; sauvegarde faite avant le déploiement.
+- **Livraison en deux commandes** : `bin/check.sh` (une ligne par contrôle, détails seulement en cas d'échec) et `bin/deploy.sh` + `server/deploy-remote.sh` (archive, sauvegarde, synchro protégée, build, relance, contrôles : version, santé, pulsation, moteur, durée moyenne, disque).
+
 ## 2026.12.05.4 — Langue du navigateur, formulaire repensé, graphique par période, boutons en icônes
 
 ### API (`api/`, version `2026.12.05.4`)

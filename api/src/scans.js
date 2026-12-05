@@ -41,6 +41,7 @@ export function toScan(row) {
     owner: row.owner,
     engineVersion: row.engine_version,
     scheduleId: row.schedule_id,
+    batch: row.batch,
     locale: row.locale,
     pinned: row.pinned === 1,
     error: row.error,
@@ -56,7 +57,7 @@ export function toScan(row) {
 export function toPublicScan(row) {
   const scan = toScan(row);
   if (!scan) return null;
-  const { id, clientId, email, recipients, owner, scheduleId, kind, attempts, pinned, sizeBytes, ...visible } = scan;
+  const { id, clientId, email, recipients, owner, scheduleId, batch, kind, attempts, pinned, sizeBytes, ...visible } = scan;
   return visible;
 }
 
@@ -69,8 +70,9 @@ export function createScanStore({ db, dataDir, maxStorageBytes, dbFile, maxScans
 
   const q = {
     insert: db.prepare(`INSERT INTO scans (id, token, url, host, kind, client_id, priority, status, run_after, email, locale, consent_at, created_at,
-                                           owner, recipients, schedule_id)
-                        VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?)`),
+                                           owner, recipients, schedule_id, batch)
+                        VALUES (?, ?, ?, ?, ?, ?, ?, 'queued', ?, ?, ?, ?, ?, ?, ?, ?, ?)`),
+    batchOpen: db.prepare("SELECT COUNT(*) AS n FROM scans WHERE batch = ? AND status IN ('queued', 'running')"),
     byId: db.prepare('SELECT * FROM scans WHERE id = ?'),
     byToken: db.prepare('SELECT * FROM scans WHERE token = ?'),
     running: db.prepare("SELECT COUNT(*) AS n FROM scans WHERE status = 'running'"),
@@ -84,6 +86,10 @@ export function createScanStore({ db, dataDir, maxStorageBytes, dbFile, maxScans
     steps: db.prepare("UPDATE scans SET steps = ?, progress = ? WHERE id = ? AND status = 'running'"),
     done: db.prepare(`UPDATE scans SET status = 'done', progress = 100, finished_at = ?, size_bytes = ?, error = NULL, engine_version = ?,
                       ${scoreColumns.map(c => `${c} = ?`).join(', ')} WHERE id = ? AND status = 'running'`),
+    // Only a scan that really started (it always has) counts: a missing start would count as zero seconds.
+    addDuration: db.prepare(`UPDATE scan_totals SET done_count = done_count + 1, total_ms = total_ms + (SELECT finished_at - started_at FROM scans WHERE id = @id)
+                             WHERE id = 1 AND EXISTS (SELECT 1 FROM scans WHERE id = @id AND started_at IS NOT NULL AND finished_at IS NOT NULL)`),
+    totals: db.prepare('SELECT done_count, total_ms FROM scan_totals WHERE id = 1'),
     cancel: db.prepare("UPDATE scans SET status = 'canceled', finished_at = ?, error = NULL WHERE id = ? AND status IN ('queued', 'running')"),
     // A series = the finished scans of one address (same client) for one asker: the same owner for a signed-in user's scans, the
     // same e-mail for a visitor's. Nobody else's scan of that address ever shows up in it.
@@ -117,12 +123,18 @@ export function createScanStore({ db, dataDir, maxStorageBytes, dbFile, maxScans
 
   return {
     /** Inserts a queued scan; returns the stored row mapped to the API shape. */
-    create({ url, host, kind, clientId, email = null, locale = 'fr', consent = false, owner = null, recipients = [], scheduleId = null }) {
+    create({ url, host, kind, clientId, email = null, locale = 'fr', consent = false, owner = null, recipients = [], scheduleId = null, batch = null }) {
       const id = newId();
       const t = now();
-      q.insert.run(id, newId(), url, host, kind, clientId, KINDS[kind], t, email, locale, consent ? t : null, t, owner, JSON.stringify(recipients), scheduleId);
+      q.insert.run(id, newId(), url, host, kind, clientId, KINDS[kind], t, email, locale, consent ? t : null, t, owner, JSON.stringify(recipients), scheduleId, batch);
       return toScan(q.byId.get(id));
     },
+
+    /** A fresh id for a batch: the scans of one bulk request carry it. */
+    newBatch: newId,
+
+    /** Scans of the batch that are still waiting or running (a scan waiting for a retry counts): zero = the whole list is settled. */
+    batchOpen: batch => q.batchOpen.get(batch).n,
 
     /** Stops a queued or running scan (it stays listed as canceled). False when it already finished. */
     cancel: id => isScanId(id) && Number(q.cancel.run(now(), id).changes) > 0,
@@ -156,7 +168,7 @@ export function createScanStore({ db, dataDir, maxStorageBytes, dbFile, maxScans
     },
 
     /** `clientId` restricts the list to one client's scans (omit it for the admin view), `notClientId` leaves one client's out; `statuses`, `owners` and `kinds` are lists. */
-    list({ limit = 25, offset = 0, statuses, host, clientId, notClientId, owners, pinned, scheduleId, kinds, q: search } = {}) {
+    list({ limit = 25, offset = 0, statuses, host, clientId, notClientId, owners, pinned, scheduleId, batch, kinds, q: search, qOwners } = {}) {
       const where = [];
       const args = [];
       if (clientId) { where.push('client_id = ?'); args.push(clientId); }
@@ -166,11 +178,17 @@ export function createScanStore({ db, dataDir, maxStorageBytes, dbFile, maxScans
       if (host) { where.push('host = ?'); args.push(host); }
       if (pinned) where.push('pinned = 1');
       if (scheduleId) { where.push('schedule_id = ?'); args.push(scheduleId); }
+      if (batch) { where.push('batch = ?'); args.push(batch); }
       if (kinds?.length) { where.push(`kind IN (${kinds.map(() => '?').join(', ')})`); args.push(...kinds); }
       if (search) {
         where.push("(url LIKE ? ESCAPE '\\' OR COALESCE(email, '') LIKE ? ESCAPE '\\')");
         const like = `%${search.replace(/[\\%_]/g, '\\$&')}%`;
         args.push(like, like);
+        // Owners whose name matched on the caller's side (`qOwners`) count too: the clause just built is widened with them.
+        if (qOwners?.length) {
+          where[where.length - 1] = `${where[where.length - 1].slice(0, -1)} OR owner IN (${qOwners.map(() => '?').join(', ')}))`;
+          args.push(...qOwners);
+        }
       }
       const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
       const total = db.prepare(`SELECT COUNT(*) AS n FROM scans ${clause}`).get(...args).n;
@@ -212,7 +230,8 @@ export function createScanStore({ db, dataDir, maxStorageBytes, dbFile, maxScans
       await writeFile(tmp, data);
       await rename(tmp, file);
       const updated = Number(q.done.run(now(), data.length, report.engineVersion ?? null, ...SCORE_KEYS.map(k => report.scores[k] ?? null), id).changes) > 0;
-      if (!updated) await rm(file, { force: true }); // deleted while the report was being written
+      if (updated) q.addDuration.run({ id });
+      else await rm(file, { force: true }); // deleted while the report was being written
       return updated;
     },
 
@@ -254,6 +273,12 @@ export function createScanStore({ db, dataDir, maxStorageBytes, dbFile, maxScans
       const byStatus = { queued: 0, running: 0, done: 0, error: 0, canceled: 0 };
       for (const { status, n } of q.counts.all()) byStatus[status] = n;
       return { ...byStatus, startedToday: q.startedSince.get(startOfDay(now())).n, dailyLimit: maxScansPerDay, storage: { usedBytes: usedBytes(), maxBytes: maxStorageBytes } };
+    },
+
+    /** How long scans take, over every scan ever finished (kept apart from the scans, so purging old ones does not change it). */
+    durations() {
+      const { done_count: completed, total_ms: totalMs } = q.totals.get();
+      return { completed, averageMs: completed > 0 ? Math.round(totalMs / completed) : null, totalMs };
     },
 
     isFull: () => usedBytes() >= maxStorageBytes,

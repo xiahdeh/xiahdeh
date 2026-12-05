@@ -35,7 +35,7 @@
                 <div class="submenu__list" x-show="open" x-cloak>
                     @foreach ($locales as $code => $name)
                         <a class="dropdown__item" href="{{ request()->fullUrlWithQuery(['lang' => $code]) }}" lang="{{ $code }}" hreflang="{{ $code }}" @if (app()->getLocale() === $code) aria-current="true" @endif>
-                            {{ $name }}@if (app()->getLocale() === $code)<x-ui::icon name="check" class="submenu__check" />@endif
+                            <x-ui::flag :code="$code" />{{ $name }}@if (app()->getLocale() === $code)<x-ui::icon name="check" class="submenu__check" />@endif
                         </a>
                     @endforeach
                 </div>

@@ -14,13 +14,15 @@ use Modules\Scans\Domain\Support\Engine;
 use Modules\Scans\Domain\Support\EngineException;
 use Modules\Scans\Domain\Support\ReportPdf;
 use Modules\Scans\Domain\Support\ScanTags;
+use Modules\Scans\Mail\BatchReportMail;
 use Modules\Scans\Mail\ScanReportMail;
 use Modules\Scans\Mail\ScheduleReportMail;
 
 /**
  * The engine's "scan finished / failed" call (docs: api/docs/README.md, "Webhook"). It is authenticated by the HMAC
  * signature of the body, never by a session. A visitor's scan sends the report e-mail; so does a scan with recipients (a one-shot
- * report, or the follow-up of a schedule); the user who asked for a scan also gets a bell entry. Any failure answers 5xx so the
+ * report, or the follow-up of a schedule); the scans of one bulk list send ONE e-mail for the whole list, on the event of its last
+ * analysis; the user who asked for a scan also gets a bell entry. Any failure answers 5xx so the
  * engine tries again later (it keeps the event for a week), and a repeated delivery is recognised by its event id.
  */
 class EngineWebhookController extends Controller
@@ -28,6 +30,9 @@ class EngineWebhookController extends Controller
     private const MAX_AGE_SECONDS = 300;
 
     private const DEDUPE_DAYS = 8;
+
+    /** The e-mail of a list is sent once, even if the last event is delivered again after a failure further on. */
+    private const BATCH_MAIL_KEY = 'batch-mail:';
 
     public function __invoke(Request $request): JsonResponse
     {
@@ -37,7 +42,7 @@ class EngineWebhookController extends Controller
 
         $payload = json_decode($request->getContent(), true);
         $eventKey = 'engine-event:'.$request->header('X-Xiahdeh-Event-Id');
-        if (! is_array($payload) || ! in_array($payload['event'] ?? null, ['scan.finished', 'scan.failed'], true)) {
+        if (! is_array($payload) || ! in_array($payload['event'] ?? null, ['scan.finished', 'scan.failed', 'scan.canceled'], true)) {
             return response()->json(['error' => 'unsupported_event'], 400);
         }
         if (Cache::has($eventKey)) {
@@ -47,13 +52,20 @@ class EngineWebhookController extends Controller
         $owner = $this->owner($payload);
         $recipients = $this->recipients($payload, $owner);
         if ($recipients !== []) {
-            ($payload['kind'] ?? null) === 'schedule' ? $this->sendFollowUp($payload, $recipients) : $this->sendReport($payload, $recipients);
+            match (true) {
+                $this->isBatch($payload) => $this->sendBatchReport($payload, $recipients),
+                ($payload['kind'] ?? null) === 'schedule' => $this->sendFollowUp($payload, $recipients),
+                default => $this->sendReport($payload, $recipients),
+            };
         }
-        $owner?->notify(new AnalysisFinished(
-            is_string($payload['host'] ?? null) ? $payload['host'] : '',
-            $payload['event'] === 'scan.failed',
-            $payload['event'] === 'scan.failed' || ! is_string($payload['scanId'] ?? null) ? route('scans.create') : route('scans.show', ['id' => $payload['scanId']]),
-        ));
+        // A canceled scan only closes its list: the person who canceled it knows.
+        if ($payload['event'] !== 'scan.canceled') {
+            $owner?->notify(new AnalysisFinished(
+                is_string($payload['host'] ?? null) ? $payload['host'] : '',
+                $payload['event'] === 'scan.failed',
+                $payload['event'] === 'scan.failed' || ! is_string($payload['scanId'] ?? null) ? route('scans.create') : route('scans.show', ['id' => $payload['scanId']]),
+            ));
+        }
         Cache::put($eventKey, true, now()->addDays(self::DEDUPE_DAYS));
 
         return response()->json(['ok' => true]);
@@ -86,7 +98,8 @@ class EngineWebhookController extends Controller
         if (($payload['kind'] ?? null) === 'public') {
             return $valid($payload['email'] ?? null) ? [$payload['email']] : [];
         }
-        if ($payload['event'] !== 'scan.finished' || ! is_array($payload['recipients'] ?? null)) {
+        // A list reports on its last event, whatever it is (that scan may have failed or been canceled while the others finished).
+        if (($payload['event'] !== 'scan.finished' && ! $this->isBatch($payload)) || ! is_array($payload['recipients'] ?? null)) {
             return [];
         }
 
@@ -96,6 +109,13 @@ class EngineWebhookController extends Controller
         }
 
         return $recipients;
+    }
+
+    /** A scan of a bulk list: it carries the list's identifier and how many of its analyses are still open. @param  array<string, mixed>  $payload */
+    private function isBatch(array $payload): bool
+    {
+        return ($payload['kind'] ?? null) === 'bulk' && is_string($payload['batch'] ?? null) && preg_match('/^[0-9a-f]{32}$/', $payload['batch']) === 1
+            && is_int($payload['batchOpen'] ?? null);
     }
 
     private function signatureIsValid(Request $request): bool
@@ -154,6 +174,46 @@ class EngineWebhookController extends Controller
             history: $history,
             meta: implode(' · ', array_column(ScanTags::for($data['scan'], false), 'text')),
         ));
+    }
+
+    /**
+     * A list of analyses: nothing while one of them is still open, then ONE message with a link to each report. A list of a single
+     * analysis keeps the usual report (with its PDF); a list where nothing finished (all canceled) sends nothing. The engine
+     * being unreadable answers 5xx, so the engine tries again and the message is never sent half-written.
+     *
+     * @param  array<string, mixed>  $payload
+     * @param  list<string>  $recipients
+     */
+    private function sendBatchReport(array $payload, array $recipients): void
+    {
+        $batch = (string) $payload['batch'];
+        if ($payload['batchOpen'] > 0 || Cache::has(self::BATCH_MAIL_KEY.$batch)) {
+            return;
+        }
+
+        $scans = app(Engine::class)->batch($batch);
+        if (count($scans) === 1) {
+            if ($payload['event'] !== 'scan.canceled') {
+                $this->sendReport($payload, $recipients);
+            }
+        } else {
+            $rows = [];
+            foreach ($scans as $scan) {
+                if (! in_array($scan['status'] ?? null, ['done', 'error'], true)) {
+                    continue;   // canceled
+                }
+                $rows[] = [
+                    'host' => (string) ($scan['host'] ?? ''),
+                    'link' => route('visitor.show', ['token' => (string) ($scan['token'] ?? '')]),
+                    'status' => $scan['status'] === 'done' ? 'done' : 'failed',
+                    'quality' => isset($scan['scores']['quality']) ? (int) $scan['scores']['quality'] : null,
+                ];
+            }
+            if ($rows !== []) {
+                Mail::to($recipients)->locale($this->localeOf($payload))->send(new BatchReportMail($rows));
+            }
+        }
+        Cache::put(self::BATCH_MAIL_KEY.$batch, true, now()->addDays(self::DEDUPE_DAYS));
     }
 
     /**

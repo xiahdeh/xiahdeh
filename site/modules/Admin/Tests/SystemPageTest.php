@@ -263,4 +263,19 @@ class SystemPageTest extends TestCase
         $this->assertSame(Check::OK, $lines['Core']->status);
         $this->assertSame(Check::OK, $lines['Admin']->status);
     }
+
+    public function test_every_fold_lists_its_lines_in_alphabetical_order(): void
+    {
+        $admin = UserFactory::new()->admin()->create();
+
+        $html = Livewire::actingAs($admin)->test(SystemPage::class)->html();
+
+        // Modules fold: Accounts, Admin, Core, Notifications, Scans, whatever the order the registry gives them.
+        preg_match_all('#<strong>(Accounts|Admin|Core|Notifications|Scans)</strong>#', $html, $found);
+        $names = $found[1];
+        $sorted = $names;
+        sort($sorted, SORT_NATURAL | SORT_FLAG_CASE);
+        $this->assertGreaterThan(1, count($names));
+        $this->assertSame($sorted, $names);
+    }
 }

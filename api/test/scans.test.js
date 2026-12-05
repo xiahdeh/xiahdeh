@@ -125,12 +125,39 @@ test('enforceQuota : purge les plus anciens jusqu\'à 80 % du plafond, seuls les
   assert.equal(store.isFull(), false);
 });
 
+test('durations : moyenne de tous les scans terminés, inchangée par la purge des anciens', async () => {
+  let t = 1000;
+  const ctx = makeStore({ maxStorageBytes: 1000, now: () => t });
+  const { db, store } = ctx;
+  assert.deepEqual(store.durations(), { completed: 0, averageMs: null, totalMs: 0 });
+
+  const finish = async (host, took) => {
+    const scan = addScan(ctx, host);
+    store.claimNext(1);
+    t += took;
+    await store.complete(scan.id, sampleReport());
+    db.prepare('UPDATE scans SET size_bytes = 600 WHERE id = ?').run(scan.id);
+    return scan;
+  };
+  const first = await finish('a.example', 40_000);
+  await finish('b.example', 80_000);
+  const failed = addScan(ctx, 'c.example');
+  store.claimNext(1);
+  t += 5_000;
+  store.cancel?.(failed.id);
+
+  assert.deepEqual(store.durations(), { completed: 2, averageMs: 60_000, totalMs: 120_000 });
+  await store.enforceQuota();
+  assert.equal(store.getById(first.id), null, 'le plus ancien est purgé');
+  assert.deepEqual(store.durations(), { completed: 2, averageMs: 60_000, totalMs: 120_000 });
+});
+
 test('toPublicScan : ni identifiant interne, ni propriétaire, ni e-mail', () => {
   const ctx = makeStore();
-  const scan = addScan(ctx, 'public.example');
+  const scan = addScan(ctx, 'public.example', 'public', { batch: 'd'.repeat(32) });
   const view = toPublicScan(ctx.db.prepare('SELECT * FROM scans WHERE id = ?').get(scan.id));
   assert.equal(view.token, scan.token);
-  for (const hidden of ['id', 'clientId', 'email', 'kind']) assert.equal(hidden in view, false, hidden);
+  for (const hidden of ['id', 'clientId', 'email', 'kind', 'batch']) assert.equal(hidden in view, false, hidden);
 });
 
 test('list : recherche avec caractères spéciaux échappés', () => {
@@ -140,6 +167,15 @@ test('list : recherche avec caractères spéciaux échappés', () => {
   assert.equal(ctx.store.list({ q: 'a-b' }).total, 1);
   assert.equal(ctx.store.list({ q: '%' }).total, 0);
   assert.equal(ctx.store.list({ q: '_' }).total, 0);
+});
+
+test('list : la recherche trouve aussi les propriétaires donnés (qOwners)', () => {
+  const ctx = makeStore();
+  addScan(ctx, 'mine.example', 'manual', { owner: '7' });
+  addScan(ctx, 'other.example', 'manual', { owner: '8' });
+  assert.equal(ctx.store.list({ q: 'alice' }).total, 0);
+  assert.deepEqual(ctx.store.list({ q: 'alice', qOwners: ['7'] }).items.map(scan => scan.host), ['mine.example']);
+  assert.equal(ctx.store.list({ q: 'other', qOwners: ['7'] }).total, 2);
 });
 
 test('list : filtrée par client', () => {

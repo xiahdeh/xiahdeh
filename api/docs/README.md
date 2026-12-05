@@ -74,15 +74,16 @@ Principaux appels (détail dans `openapi.yaml`) :
 | `GET /v1/me` | tous | identifiant, nom et rôle de la clé, version du moteur |
 | `POST /v1/scans` | tous | lancer un scan |
 | `GET /v1/public/{token}` | tous | progression + rapport (vue visiteur) |
-| `GET /v1/scans` | client, admin | liste paginée (`limit`, `offset`, `status`, `owner` et `kind` — plusieurs valeurs séparées par des virgules —, `pinned`, `schedule`, `host`, `q` ; l'administrateur peut ajouter `client` ou `not_client` pour ne voir que les scans d'un client, ou de tous les autres) |
+| `GET /v1/scans` | client, admin | liste paginée (`limit`, `offset`, `status`, `owner` et `kind` — plusieurs valeurs séparées par des virgules —, `pinned`, `schedule`, `host`, `q` (+ `q_owner`, propriétaires qui correspondent aussi à la recherche) ; l'administrateur peut ajouter `client` ou `not_client` pour ne voir que les scans d'un client, ou de tous les autres) |
 | `GET /v1/scans/{id}` · `DELETE` | client, admin | détail + rapport + `previous` (le scan précédent du même site) + `history` (toute la série du même propriétaire) · suppression |
 | `POST /v1/scans/{id}/cancel` | client, admin | annuler un scan en file ou en cours |
 | `POST /v1/public/{token}/cancel` | tous | annuler le scan dont on connaît le jeton |
-| `POST /v1/scans/bulk` | admin | jusqu'à 500 URL, priorité la plus basse |
+| `POST /v1/scans/bulk` | admin | jusqu'à 500 URL, priorité la plus basse ; la réponse donne `batch`, l'identifiant de la liste (filtre `batch` de `GET /v1/scans`) |
 | `POST /v1/scans/{id}/pin` | client, admin | épingler (jamais purgé) |
 | `GET/POST /v1/schedules` · `GET/PATCH/DELETE /v1/schedules/{id}` · `POST …/run` | client, admin | plannings : un scan récurrent (jour, semaine, mois, année, à l'heure dite) dont le rapport est envoyé aux `recipients` |
 | `POST /v1/pdf` | admin | imprime un document HTML en PDF (voir ci-dessous) |
 | `GET /v1/queue` | admin | file d'attente et stockage |
+| `GET /v1/stats` | admin | durée moyenne d'un scan, sur tous les scans terminés depuis toujours (gardée même si les anciens scans sont purgés) |
 
 Un scan passe par `queued` → `running` → `done`, `error` ou `canceled`. Pendant l'exécution, `progress` (0-100)
 et `steps` indiquent l'avancement ; interroger `GET /v1/public/{token}` toutes les 2 à 3 secondes suffit.
@@ -105,6 +106,9 @@ Le rapport (`tools`) contient `pagespeedinsights`, `securityheaders`, `ecoindex`
   reste à la charge du client** (le moteur ne connaît que ses propres clients). Le rôle `public` ne peut pas en donner.
 - **`recipients`** (≤ 10 adresses) : les personnes qui doivent recevoir le rapport. Le moteur n'envoie aucun e-mail : le webhook du client les reçoit dans
   `scan.finished`, c'est à lui d'écrire le message.
+- **Liste** (`POST /v1/scans/bulk`) : les scans d'une même requête partagent un `batch`. Chaque événement le porte, avec `batchOpen` (analyses de la liste encore
+  en attente ou en cours, relances comprises) : sur le dernier événement de la liste `batchOpen` vaut 0, c'est le moment d'envoyer **un seul** message pour
+  toute la liste (`GET /v1/scans?batch=…` donne ses analyses). Annuler la dernière analyse en attente envoie `scan.canceled`, pour que la liste puisse se clore.
 - **Plannings** : `frequency` (`daily`, `weekly`, `monthly` — le 1er par défaut —, `yearly`), `time` (`HH:MM`, 08:00 par défaut), `day`, `month`, `timezone`
   (`Europe/Paris` par défaut ; l'heure d'été est gérée). Toutes les 30 secondes le moteur lance les scans échus (type `schedule`, priorité sous les visiteurs et les
   scans manuels). Un planning dont le scan précédent attend encore est sauté pour ce tour ; un tour manqué pendant un arrêt est rattrapé une seule fois. Les scans
@@ -121,7 +125,7 @@ Le rapport (`tools`) contient `pagespeedinsights`, `securityheaders`, `ecoindex`
 ## Webhook (fin de scan)
 
 Si le client a une URL de webhook, l'API y envoie un `POST` JSON quand un scan est terminé
-(`scan.finished`) ou définitivement en échec (`scan.failed`). Les événements sont stockés avant l'envoi
+(`scan.finished`) ou définitivement en échec (`scan.failed`) ; `scan.canceled` ne part que si l'annulation règle la dernière analyse en attente d'une liste. Les événements sont stockés avant l'envoi
 et réessayés avec un délai croissant jusqu'à 7 jours : une panne du site ne perd rien.
 
 En-têtes : `X-Xiahdeh-Event`, `X-Xiahdeh-Event-Id`, `X-Xiahdeh-Timestamp` (secondes),

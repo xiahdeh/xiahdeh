@@ -45,6 +45,19 @@ document.addEventListener('alpine:init', () => {
         },
         previous(event) { this.moveTo(event, this.hits().indexOf(event.currentTarget) - 1); },
         next(event) { this.moveTo(event, this.hits().indexOf(event.currentTarget) + 1); },
+        // The arrows of an open box: the previous / next analysis, for touch screens that have no arrow keys.
+        step(direction) {
+            const hits = this.hits();
+            const target = hits[hits.findIndex((hit) => hit.dataset.tip === this.openId) + direction];
+            if (!target) {
+                return;
+            }
+            hits.forEach((hit) => hit.setAttribute('tabindex', hit === target ? '0' : '-1'));
+            this.openId = target.dataset.tip;
+            this.sync();
+        },
+        tipPrevious() { this.step(-1); },
+        tipNext() { this.step(1); },
         first(event) { this.moveTo(event, 0); },
         last(event) { this.moveTo(event, this.hits().length - 1); },
         // A legend entry shows or hides the line of its series (the points stay: they mark the analyses).
@@ -80,6 +93,9 @@ document.addEventListener('alpine:init', () => {
                 tip.hidden = tip.id !== this.openId;
                 if (!tip.hidden) {
                     this.place(tip);
+                    const index = this.hits().findIndex((hit) => hit.dataset.tip === this.openId);
+                    tip.querySelector('[data-step="-1"]').disabled = index <= 0;
+                    tip.querySelector('[data-step="1"]').disabled = index >= this.hits().length - 1;
                 }
             });
             this.$root.querySelectorAll('.scans__chart-hit').forEach((hit) => hit.setAttribute('aria-expanded', hit.dataset.tip === this.openId ? 'true' : 'false'));

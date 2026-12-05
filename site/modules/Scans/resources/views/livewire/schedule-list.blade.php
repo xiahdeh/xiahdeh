@@ -22,7 +22,7 @@
             <h1>{{ __('Schedules') }}</h1>
             <p class="page__subtitle">{{ __('Analyse a site again on a regular basis and e-mail the report to one or several people.') }}</p>
         </div>
-        <x-ui::button icon="plus" wire:click="create">{{ __('New schedule') }}</x-ui::button>
+        <x-ui::button class="scans__new" icon="plus" wire:click="create">{{ __('New schedule') }}</x-ui::button>
     </div>
 
     @if ($unavailable)
@@ -91,28 +91,29 @@
         @endif
         @forelse ($items as $schedule)
             <div class="scans__item scans__schedule" wire:key="sch-{{ $schedule['id'] }}">
-                <input type="checkbox" class="scans__check" value="{{ $schedule['id'] }}" wire:model.live="selected" aria-label="{{ __('Select :site', ['site' => $schedule['name']]) }}">                <span class="scans__row-main">
-                    <strong>{{ $schedule['name'] }}</strong>
-                    <span class="muted small">{{ $schedule['host'] }} · {{ $when($schedule) }}</span>
-                    <span class="muted small">
-                        @if ($schedule['active'] && $schedule['nextRunAt'])
-                            {{ __('Next run: :date', ['date' => \Modules\Core\Support\Format::date(\Modules\Core\Support\Format::moment($schedule['nextRunAt']), 'j F Y, H:i')]) }}
-                        @else
-                            {{ __('Paused') }}
-                        @endif
-                        @if (! empty($schedule['recipients'])) · {{ implode(', ', $schedule['recipients']) }}@endif
+                <input type="checkbox" class="scans__check" value="{{ $schedule['id'] }}" wire:model.live="selected" aria-label="{{ __('Select :site', ['site' => $schedule['name']]) }}">
+                @php($last = $schedule['lastScanId'] ?? null)
+                <{{ $last ? 'a' : 'span' }} class="scans__row-link" @if ($last) href="{{ route('scans.show', ['id' => $last]) }}" wire:navigate.hover @endif>
+                    <span class="scans__row-main">
+                        <span class="scans__row-title">
+                            <x-scans::status-dot :tone="$schedule['active'] ? 'green' : 'gray'" :label="$schedule['active'] ? __('Active') : __('Paused')" />
+                            <strong>{{ $schedule['name'] }}</strong>
+                        </span>
+                        <span class="muted small">{{ $schedule['host'] }} · {{ $when($schedule) }}</span>
+                        <span class="muted small">
+                            @if ($schedule['active'] && $schedule['nextRunAt'])
+                                {{ __('Next run: :date', ['date' => \Modules\Core\Support\Format::date(\Modules\Core\Support\Format::moment($schedule['nextRunAt']), 'j F Y, H:i')]) }}
+                            @else
+                                {{ __('Paused') }}
+                            @endif
+                            @if (! empty($schedule['recipients'])) · {{ implode(', ', $schedule['recipients']) }}@endif
+                        </span>
                     </span>
-                </span>
-                <span class="scans__row-state">
-                    <span @class(['chip', 'chip--green' => $schedule['active']])>{{ $schedule['active'] ? __('Active') : __('Paused') }}</span>
-                </span>
+                </{{ $last ? 'a' : 'span' }}>
                 <span class="scans__row-actions">
-                    @if ($schedule['lastScanId'])
-                        <x-ui::icon-button icon="eye" :label="__('Last analysis')" :href="route('scans.show', ['id' => $schedule['lastScanId']])" wire:navigate.hover />
-                    @endif
-                    <x-ui::icon-button variant="primary" icon="play" :label="__('Run now')" wire:click="runNow('{{ $schedule['id'] }}')" wire:confirm="{{ __('Run this analysis now?') }}" />
-                    <x-ui::icon-button :icon="$schedule['active'] ? 'pause' : 'play-pause'" :label="$schedule['active'] ? __('Pause') : __('Resume')" wire:click="toggle('{{ $schedule['id'] }}')" />
+                    <x-ui::icon-button variant="primary" icon="bolt" :label="__('Run now')" wire:click="runNow('{{ $schedule['id'] }}')" wire:confirm="{{ __('Run this analysis now?') }}" />
                     <x-ui::icon-button icon="pencil-square" :label="__('Edit')" wire:click="edit('{{ $schedule['id'] }}')" />
+                    <x-ui::icon-button :icon="$schedule['active'] ? 'pause' : 'play'" :label="$schedule['active'] ? __('Pause') : __('Resume')" wire:click="toggle('{{ $schedule['id'] }}')" />
                     <x-ui::icon-button variant="danger" icon="trash" :label="__('Delete')" wire:click="delete('{{ $schedule['id'] }}')" wire:confirm="{{ __('Delete this schedule? Past analyses are kept.') }}" />
                 </span>
             </div>

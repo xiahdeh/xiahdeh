@@ -3,6 +3,7 @@
 namespace Modules\Accounts\Tests;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -11,14 +12,23 @@ use Modules\Accounts\Domain\Enums\MemberStatus;
 use Modules\Accounts\Domain\Enums\UserRole;
 use Modules\Accounts\Domain\Factories\UserFactory;
 use Modules\Accounts\Domain\Models\User;
+use Modules\Accounts\Domain\Support\Registration;
 use Modules\Accounts\Http\Livewire\AccountPage;
 use Modules\Accounts\Http\Livewire\AdminUsers;
+use Modules\Accounts\Http\Livewire\ForgotPassword;
 use Modules\Accounts\Http\Livewire\Login;
+use Modules\Accounts\Http\Livewire\Register;
 use Tests\TestCase;
 
 class AuthenticationTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['xiahdeh.turnstile' => ['site_key' => null, 'secret' => null]]);   // the sign-in forms skip the anti-robot check without keys (one test turns it on)
+    }
 
     public function test_a_user_signs_in_and_out(): void
     {
@@ -40,6 +50,28 @@ class AuthenticationTest extends TestCase
         Livewire::test(Login::class)->set('email', 'a@example.com')->set('password', 'wrong')->call('login')->assertHasErrors('email');
         Livewire::test(Login::class)->set('email', 's@example.com')->set('password', 'correct-horse-9')->call('login')->assertHasErrors('email');
         $this->assertGuest();
+    }
+
+    public function test_the_anti_robot_check_guards_sign_in_registration_and_the_reset_link_when_its_keys_are_set(): void
+    {
+        config(['xiahdeh.turnstile' => ['site_key' => 'site', 'secret' => 'secret']]);
+        Http::fake(['challenges.cloudflare.com/*' => fn (Request $request) => Http::response(['success' => $request['response'] === 'good'])]);
+        UserFactory::new()->create(['email' => 'a@example.com', 'password' => 'correct-horse-9']);
+
+        $login = Livewire::test(Login::class)->set('email', 'a@example.com')->set('password', 'correct-horse-9');
+        $login->call('login')->assertHasErrors('turnstile')->assertDispatched('turnstile-reset');
+        $this->assertGuest();
+        $login->set('turnstile', 'bad')->call('login')->assertHasErrors('turnstile');
+        $this->assertGuest();
+        $login->set('turnstile', 'good')->call('login')->assertHasNoErrors()->assertRedirect(route('home'));
+
+        Notification::fake();
+        Livewire::test(ForgotPassword::class)->set('email', 'a@example.com')->call('send')->assertHasErrors('turnstile');
+        Notification::assertNothingSent();
+        Livewire::test(ForgotPassword::class)->set('email', 'a@example.com')->set('turnstile', 'good')->call('send')->assertHasNoErrors();
+
+        app(Registration::class);
+        Livewire::test(Register::class);
     }
 
     public function test_sign_in_attempts_are_limited(): void

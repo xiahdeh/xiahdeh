@@ -41,14 +41,19 @@ final class Engine
     }
 
     /**
-     * Many addresses at once (lowest priority, no e-mail).
+     * Many addresses at once (lowest priority); `$recipients` get the report of each of them.
      *
      * @param  list<string>  $urls
+     * @param  list<string>  $recipients
      * @return array{accepted: list<array{id: string, token: string, url: string}>, rejected: list<array{url: string, reason: string}>}
      */
-    public function createBulk(array $urls, ?string $owner = null): array
+    public function createBulk(array $urls, ?string $owner = null, array $recipients = []): array
     {
-        return $this->send(fn (PendingRequest $http) => $http->post('/v1/scans/bulk', array_filter(['urls' => $urls, 'owner' => $owner], fn ($value) => $value !== null)));
+        return $this->send(fn (PendingRequest $http) => $http->post('/v1/scans/bulk', array_filter([
+            'urls' => $urls,
+            'owner' => $owner,
+            'recipients' => $recipients === [] ? null : $recipients,
+        ], fn ($value) => $value !== null)));
     }
 
     /**
@@ -92,6 +97,22 @@ final class Engine
         $query = array_filter([...$filters, 'pinned' => ($filters['pinned'] ?? false) ? '1' : null, 'limit' => $limit, 'offset' => $offset], fn ($value) => $value !== null && $value !== '');
 
         return $this->send(fn (PendingRequest $http) => $http->get('/v1/scans', $query));
+    }
+
+    /**
+     * Every scan of a bulk list, in the order they were asked (`batch` is the identifier the engine gave to the list).
+     *
+     * @return list<array<string, mixed>>
+     */
+    public function batch(string $batch): array
+    {
+        $scans = [];
+        do {
+            $page = $this->scans(['batch' => $batch], 200, count($scans));
+            $scans = [...$scans, ...$page['items']];
+        } while ($page['items'] !== [] && count($scans) < $page['total']);
+
+        return array_reverse($scans);
     }
 
     /** @return ?array{scan: array<string, mixed>, report: ?array<string, mixed>, history: list<array<string, mixed>>} null when the scan does not exist */

@@ -84,10 +84,10 @@ export function createRouter({ store, schedules, scheduler, queue, outbox, rende
   const staff = requireRole('client', 'admin');
   const anyRole = requireRole('public', 'client', 'admin');
 
-  async function enqueueScan({ url: rawUrl, kind, clientId, email, locale, consent, owner, recipients }) {
+  async function enqueueScan({ url: rawUrl, kind, clientId, email, locale, consent, owner, recipients, batch }) {
     const checked = await checkUrl(rawUrl);
     if (checked.reason) return { reason: checked.reason };
-    const scan = store.create({ ...checked, kind, clientId, email, locale, consent, owner, recipients });
+    const scan = store.create({ ...checked, kind, clientId, email, locale, consent, owner, recipients, batch });
     queue.poke();
     return { scan };
   }
@@ -102,6 +102,8 @@ export function createRouter({ store, schedules, scheduler, queue, outbox, rende
   const stop = scan => {
     if (!store.cancel(scan.id)) return false;
     queue.abort(scan.id);
+    // Canceling the last waiting scan of a list settles it: the client is told, so it can report on the scans that did finish.
+    if (scan.batch && store.batchOpen(scan.batch) === 0) outbox.enqueue('scan.canceled', store.getById(scan.id));
     return true;
   };
 
@@ -137,35 +139,40 @@ export function createRouter({ store, schedules, scheduler, queue, outbox, rende
     res.status(202).json({ id: scan.id, token: scan.token, status: scan.status, position: store.position(scan) });
   });
 
-  // POST /v1/scans/bulk — admin list of URLs, lowest priority.
+  // POST /v1/scans/bulk — admin list of URLs, lowest priority; `owner` and `recipients` apply to every scan of the list.
   router.post('/scans/bulk', adminOnly, async (req, res) => {
     const { urls } = req.body ?? {};
     const owner = parseOwner(req.body?.owner);
+    const recipients = parseRecipients(req.body?.recipients);
     if (owner === null) return res.status(400).json({ error: 'invalid_owner' });
+    if (recipients === null) return res.status(400).json({ error: 'invalid_recipients' });
     if (!Array.isArray(urls) || !urls.length || urls.length > MAX_BULK) return res.status(400).json({ error: 'invalid_urls' });
     if (store.isFull()) return res.status(507).json({ error: 'storage_full' });
 
+    const batch = store.newBatch();
     const results = await mapLimit([...new Set(urls)], BULK_DNS_CONCURRENCY, async raw => {
       const { scan, reason } = await enqueueScan({
-        url: raw, kind: 'bulk', clientId: req.client.id, email: null, locale: 'fr', consent: false, owner: owner ?? null, recipients: [],
+        url: raw, kind: 'bulk', clientId: req.client.id, email: null, locale: 'fr', consent: false, owner: owner ?? null, recipients: recipients ?? [], batch,
       });
       return scan ? { accepted: { id: scan.id, token: scan.token, url: scan.url } } : { rejected: { url: String(raw).slice(0, 200), reason } };
     });
     res.status(202).json({
+      batch,
       accepted: results.filter(r => r.accepted).map(r => r.accepted),
       rejected: results.filter(r => r.rejected).map(r => r.rejected),
     });
   });
 
   // GET /v1/scans — paginated list: the caller's own scans, or all of them for the admin. Filters: status, owner and kind
-  // (each one value or several, comma-separated), host, pinned=1, schedule, q; and for the admin client / not_client (the
+  // (each one value or several, comma-separated), host, pinned=1, schedule, batch, q (+ q_owner: owners that also match the text); and for the admin client / not_client (the
   // scans made through one client, or through any other).
   router.get('/scans', staff, (req, res) => {
-    const { host, q, schedule } = req.query;
+    const { host, q, schedule, batch } = req.query;
     const { statuses, error } = parseStatuses(req.query.status);
     if (error) return res.status(400).json({ error });
     const owners = parseList(req.query.owner, value => OWNER_PATTERN.test(value), MAX_OWNERS_FILTER);
-    if (owners === null) return res.status(400).json({ error: 'invalid_owner' });
+    const matchOwners = parseList(req.query.q_owner, value => OWNER_PATTERN.test(value), MAX_OWNERS_FILTER);
+    if (owners === null || matchOwners === null) return res.status(400).json({ error: 'invalid_owner' });
     const kinds = parseList(req.query.kind, value => KIND_VALUES.has(value), KIND_VALUES.size);
     if (kinds === null) return res.status(400).json({ error: 'invalid_kind' });
     const clientFilter = parseList(req.query.client, value => HEX32.test(value), 1);
@@ -178,9 +185,11 @@ export function createRouter({ store, schedules, scheduler, queue, outbox, rende
       host: typeof host === 'string' ? host.toLowerCase() : undefined,
       q: typeof q === 'string' && q ? q.slice(0, 100) : undefined,
       owners,
+      qOwners: matchOwners,
       kinds,
       pinned: req.query.pinned === '1',
       scheduleId: typeof schedule === 'string' && isScheduleId(schedule) ? schedule : undefined,
+      batch: typeof batch === 'string' && isScanId(batch) ? batch : undefined,
       clientId: isAdmin(req) ? clientFilter?.[0] : req.client.id,
       notClientId: isAdmin(req) ? otherClients?.[0] : undefined,
     }));
@@ -257,6 +266,8 @@ export function createRouter({ store, schedules, scheduler, queue, outbox, rende
   });
 
   router.get('/queue', adminOnly, (_req, res) => res.json({ ...store.stats(), webhookPending: outbox.pendingCount() }));
+
+  router.get('/stats', adminOnly, (_req, res) => res.json(store.durations()));
 
   // ---- Schedules: recurring scans whose report is e-mailed to `recipients`. ------------------------------------------
 

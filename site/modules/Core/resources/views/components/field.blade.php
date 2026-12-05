@@ -31,6 +31,15 @@
         </select>
     @elseif ($type === 'textarea')
         <textarea {{ $control->class('textarea') }} {{ $model }} placeholder="{{ $placeholder }}" @required($required)></textarea>
+    @elseif ($type === 'password')
+        {{-- The eye shows or hides what is typed; the labels travel as data attributes (the CSP build of Alpine reads no literals) --}}
+        <div class="input-affix" x-data="passwordToggle" data-show="{{ __('Show password') }}" data-hide="{{ __('Hide password') }}">
+            <input type="password" x-bind:type="inputType" {{ $control->class('input') }} {{ $model }} placeholder="{{ $placeholder }}" @required($required)>
+            <button type="button" class="input-affix__toggle" x-on:click="toggle" x-bind:aria-label="toggleLabel" x-bind:title="toggleLabel">
+                <span x-show="isHidden"><x-ui::icon name="eye" /></span>
+                <span x-show="isShown"><x-ui::icon name="eye-slash" /></span>
+            </button>
+        </div>
     @elseif ($suffix)
         <div class="input-affix">
             <input type="{{ $type }}" {{ $control->class('input') }} {{ $model }} placeholder="{{ $placeholder }}" @required($required)>

@@ -58,5 +58,7 @@
     ":count added.": ":count ajouté(s).",
     ":item removed.": ":item retiré.",
     "Remove": "Retirer",
-    "Type an entry then press Enter, or paste a list. Backspace in the empty field removes the last one.": "Saisissez une entrée puis appuyez sur Entrée, ou collez une liste. Retour arrière dans le champ vide retire la dernière."
+    "Type an entry then press Enter, or paste a list. Backspace in the empty field removes the last one.": "Saisissez une entrée puis appuyez sur Entrée, ou collez une liste. Retour arrière dans le champ vide retire la dernière.",
+    "Show password": "Afficher le mot de passe",
+    "Hide password": "Masquer le mot de passe"
 }

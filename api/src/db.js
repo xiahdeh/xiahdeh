@@ -158,6 +158,23 @@ const MIGRATIONS = [
   ALTER TABLE scans ADD COLUMN engine_version TEXT;
   CREATE INDEX scans_series ON scans (client_id, url, finished_at);
   `,
+  `
+  -- Running total of the time the finished scans took (start of the last attempt to the end). A row of its own, because the purge of old
+  -- scans must not change the average: it is meant to be quoted, and to be right over every scan ever made.
+  CREATE TABLE scan_totals (
+    id         INTEGER PRIMARY KEY CHECK (id = 1),
+    done_count INTEGER NOT NULL,
+    total_ms   INTEGER NOT NULL
+  );
+  INSERT INTO scan_totals (id, done_count, total_ms)
+    SELECT 1, COUNT(*), COALESCE(SUM(finished_at - started_at), 0) FROM scans
+    WHERE status = 'done' AND started_at IS NOT NULL AND finished_at >= started_at;
+  `,
+  `
+  -- The scans of one bulk request share a batch id: a client can wait for the whole list before it reports (one e-mail, not one per scan).
+  ALTER TABLE scans ADD COLUMN batch TEXT;
+  CREATE INDEX scans_batch ON scans (batch);
+  `,
 ];
 
 /** Runs `fn` inside a transaction; rolls back on any throw. */

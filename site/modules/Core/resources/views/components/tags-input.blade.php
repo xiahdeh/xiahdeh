@@ -1,5 +1,6 @@
 @props([
     'label' => null,
+    'hideLabel' => false,   // keep the label for assistive technology only
     'name',                  // the Livewire property that receives the chips, one per line
     'kind' => 'email',       // email | url
     'max' => 10,
@@ -13,7 +14,7 @@
     $describedBy = trim(($error ? $id.'-error' : ($hint ? $id.'-hint' : '')).' '.$id.'-help');
 @endphp
 <div {{ $attributes->only('class')->class('field') }}>
-    @if ($label)<label class="field__label" id="{{ $id }}-label" for="{{ $id }}">{{ $label }}</label>@endif
+    @if ($label)<label @class(['field__label', 'sr-only' => $hideLabel]) id="{{ $id }}-label" for="{{ $id }}">{{ $label }}</label>@endif
 
     {{-- wire:ignore: the chips live in the browser (Alpine); Livewire only receives the hidden value. --}}
     <div class="tags" wire:ignore x-data="tagsInput" x-on:click="focusInput" role="group" @if ($label) aria-labelledby="{{ $id }}-label" @endif

@@ -73,17 +73,23 @@
                     <div id="tip-{{ $i }}" hidden role="group" aria-label="{{ $long($p) }}"
                          @class(['scans__tip', 'scans__tip--below' => $y($value) / $h < 0.5])
                          data-x="{{ round($x($i) / $w * 100, 2) }}" style="left: {{ round($x($i) / $w * 100, 2) }}%; top: {{ round($y($value) / $h * 100, 2) }}%">
-                        <strong>{{ $long($p) }}</strong>
+                        <strong class="scans__tip-title">{{ $long($p) }}</strong>
                         <dl>
                             @foreach ($series as $s)
                                 @if (isset($p['scores'][$s['key']]))<div @class(['is-sub' => $s['sub']])><dt>{{ $s['label'] }}</dt><dd>{{ $p['scores'][$s['key']] }}/100</dd></div>@endif
                             @endforeach
                         </dl>
-                        @if ($key($p) === $current)
-                            <span class="muted">{{ __('Analysis shown') }}</span>
-                        @elseif (isset($links[$key($p)]))
-                            <a href="{{ $links[$key($p)] }}" wire:navigate>{{ __('Open this analysis') }}</a>
-                        @endif
+                        <div class="scans__tip-foot">
+                            <x-ui::icon-button square icon="chevron-left" :label="__('Previous analysis')" data-step="-1" x-on:click="tipPrevious" />
+                            @if ($key($p) === $current)
+                                <span class="muted">{{ __('Analysis shown') }}</span>
+                            @elseif (isset($links[$key($p)]))
+                                <a href="{{ $links[$key($p)] }}" wire:navigate>{{ __('Open this analysis') }}</a>
+                            @else
+                                <span></span>
+                            @endif
+                            <x-ui::icon-button square icon="chevron-right" :label="__('Next analysis')" data-step="1" x-on:click="tipNext" />
+                        </div>
                     </div>
                 @endif
             @endforeach

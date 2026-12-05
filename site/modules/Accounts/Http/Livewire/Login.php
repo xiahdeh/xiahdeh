@@ -12,11 +12,14 @@ use Modules\Accounts\Domain\Enums\MemberStatus;
 use Modules\Accounts\Domain\Models\User;
 use Modules\Accounts\Domain\Support\LoginChallenge;
 use Modules\Accounts\Domain\Support\Registration;
+use Modules\Core\Support\Concerns\ChecksHumanity;
 
 /** Sign in: e-mail and password, then (administrators, and whoever asked for it) the code sent by e-mail. */
 #[Layout('core::layouts.guest')]
 class Login extends Component
 {
+    use ChecksHumanity;
+
     public string $email = '';
 
     public string $password = '';
@@ -38,6 +41,9 @@ class Login extends Component
             'email' => ['required', 'email'],
             'password' => ['required'],
         ]);
+        if (! $this->humanVerified()) {
+            return null;
+        }
 
         // Two limits on failures: 5 a minute for one address from one place, and 20 per 10 minutes for one place
         // whatever the address (somebody trying many accounts from the same connection).

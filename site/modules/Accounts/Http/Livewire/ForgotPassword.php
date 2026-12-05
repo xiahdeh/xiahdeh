@@ -6,10 +6,13 @@ use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
+use Modules\Core\Support\Concerns\ChecksHumanity;
 
 #[Layout('core::layouts.guest')]
 class ForgotPassword extends Component
 {
+    use ChecksHumanity;
+
     public string $email = '';
 
     public bool $sent = false;
@@ -17,6 +20,9 @@ class ForgotPassword extends Component
     public function send(): void
     {
         $this->validate(['email' => ['required', 'email']]);
+        if (! $this->humanVerified()) {
+            return;
+        }
 
         $key = 'forgot:'.request()->ip();
         if (! RateLimiter::tooManyAttempts($key, 5)) {

@@ -8,6 +8,7 @@ let server;
 let base;
 let ctx;
 let aborted;
+let events;
 let pdfBehaviour;
 const keys = {};
 
@@ -28,7 +29,8 @@ before(async () => {
 
   aborted = [];
   const queue = { poke() {}, abort: id => aborted.push(id) }; // the worker is covered by queue.test.js
-  const outbox = { pendingCount: () => 0 };
+  events = [];
+  const outbox = { pendingCount: () => 0, enqueue: (type, scan) => events.push({ type, id: scan.id }) };
   const schedules = createScheduleStore({ db: ctx.db });
   const scheduler = createScheduler({ schedules, store: ctx.store, queue, log: silentLog });
   pdfBehaviour = async html => Buffer.from(`%PDF-fake ${html.length}`);
@@ -69,8 +71,8 @@ test('une clé révoquée est refusée aussitôt', async () => {
 
 test('droits par rôle : public, client et admin', async () => {
   const forbidden = [
-    ['public', 'GET', '/v1/scans'], ['public', 'GET', '/v1/queue'], ['public', 'POST', '/v1/scans/bulk'],
-    ['client', 'GET', '/v1/queue'], ['client', 'POST', '/v1/scans/bulk'],
+    ['public', 'GET', '/v1/scans'], ['public', 'GET', '/v1/queue'], ['public', 'GET', '/v1/stats'], ['public', 'POST', '/v1/scans/bulk'],
+    ['client', 'GET', '/v1/queue'], ['client', 'GET', '/v1/stats'], ['client', 'POST', '/v1/scans/bulk'],
   ];
   for (const [role, method, path] of forbidden) {
     assert.equal((await call(path, { method, body: method === 'POST' ? { urls: ['http://1.1.1.1/'] } : undefined, key: keys[role] })).status, 403, `${role} ${method} ${path}`);
@@ -152,7 +154,26 @@ test('import en masse (admin) : acceptés et rejetés détaillés, doublons igno
   assert.equal(body.accepted.length, 1);
   assert.deepEqual(body.rejected.map(r => r.reason).sort(), ['invalid_url', 'invalid_url']);
   assert.equal(ctx.store.getById(body.accepted[0].id).kind, 'bulk');
+  assert.match(body.batch, /^[0-9a-f]{32}$/);
+  assert.equal(ctx.store.getById(body.accepted[0].id).batch, body.batch);
   assert.equal((await post('/v1/scans/bulk', { urls: [] })).status, 400);
+  assert.equal((await post('/v1/scans/bulk', { urls: ['http://1.1.1.1/'], recipients: ['pas une adresse'] })).status, 400);
+});
+
+test('liste lancée en masse : le filtre batch la retrouve, et annuler sa dernière analyse en attente la clôt', async () => {
+  const body = await (await post('/v1/scans/bulk', { urls: ['http://1.1.1.1/', 'http://1.0.0.1/'] })).json();
+  const [first, second] = body.accepted.map(s => s.id);
+  const listed = await (await call(`/v1/scans?batch=${body.batch}`)).json();
+  assert.deepEqual(listed.items.map(s => s.id).sort(), [first, second].sort());
+  assert.equal((await (await call('/v1/scans?batch=pas-un-identifiant&limit=5')).json()).total > 2, true, 'un filtre invalide est ignoré');
+  assert.equal(ctx.store.batchOpen(body.batch), 2);
+
+  events.length = 0;
+  assert.equal((await post(`/v1/scans/${first}/cancel`, {})).status, 200);
+  assert.deepEqual(events, [], "une analyse reste en attente : la liste n'est pas close");
+  assert.equal((await post(`/v1/scans/${second}/cancel`, {})).status, 200);
+  assert.deepEqual(events, [{ type: 'scan.canceled', id: second }]);
+  assert.equal(ctx.store.batchOpen(body.batch), 0);
 });
 
 test('liste : pagination bornée et filtre de statut validé', async () => {

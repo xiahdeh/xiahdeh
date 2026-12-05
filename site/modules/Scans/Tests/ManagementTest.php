@@ -19,6 +19,7 @@ use Modules\Scans\Http\Livewire\ScanList;
 use Modules\Scans\Http\Livewire\ScanShow;
 use Modules\Scans\Http\Livewire\ScheduleList;
 use Modules\Scans\Http\Livewire\VisitorScanShow;
+use Modules\Scans\Mail\BatchReportMail;
 use Modules\Scans\Mail\ScanReportMail;
 use Modules\Scans\Mail\ScheduleReportMail;
 use Tests\TestCase;
@@ -103,6 +104,21 @@ class ManagementTest extends TestCase
         Http::assertSent(fn (Request $request) => ($request->data()['status'] ?? null) === 'queued,running' && ($request->data()['kind'] ?? null) === 'public' && ($request->data()['q'] ?? null) === 'dupont' && ! isset($request->data()['owner']));
     }
 
+    public function test_the_search_also_finds_the_analyses_of_an_account_by_its_name(): void
+    {
+        Http::fake(['engine.test/v1/scans*' => Http::response(['total' => 0, 'items' => []])]);
+        $alice = UserFactory::new()->create(['name' => 'Alice Martin']);
+        UserFactory::new()->create(['name' => 'Bruno Durand']);
+
+        Livewire::actingAs(UserFactory::new()->admin()->create())->test(ScanList::class, ['scope' => 'all'])->set('search', 'alice');
+        Http::assertSent(fn (Request $request) => ($request->data()['q'] ?? null) === 'alice' && ($request->data()['q_owner'] ?? null) === (string) $alice->id);
+
+        // Members only search their own analyses: no account lookup.
+        $me = $this->member();
+        Livewire::actingAs($me)->test(ScanList::class)->set('search', 'alice');
+        Http::assertSent(fn (Request $request) => ($request->data()['q'] ?? null) === 'alice' && ! isset($request->data()['q_owner']));
+    }
+
     public function test_the_origins_are_users_visitors_and_the_api_and_the_old_ones_are_gone(): void
     {
         Http::fake([
@@ -148,7 +164,7 @@ class ManagementTest extends TestCase
         $me = $this->member();
         Http::fake(['engine.test/v1/scans*' => Http::response(['total' => 0, 'items' => []])]);
 
-        Livewire::actingAs($me)->test(ScanList::class)->assertDontSee('Filter by user')->assertSet('users', []);
+        Livewire::actingAs($me)->test(ScanList::class)->assertDontSee('Add a user to the filter')->assertSet('users', []);
         Livewire::withQueryParams(['utilisateurs' => [$me->id], 'origine' => 'api'])->actingAs($me)->test(ScanList::class)->assertSet('users', [])->assertSet('origin', '');
     }
 
@@ -174,7 +190,7 @@ class ManagementTest extends TestCase
 
         Livewire::actingAs($me)->test(ScanList::class)
             ->call('cancel', self::A)->assertDispatched('toast', message: 'The analysis was stopped.', type: 'success')
-            ->call('pin', self::A, true)->assertDispatched('toast', message: 'Pinned.', type: 'success')
+            ->call('pin', self::A, true)->assertDispatched('toast', message: 'Added to favourites.', type: 'success')
             ->call('delete', self::A)->assertDispatched('toast', message: 'The analysis was deleted.', type: 'success');
 
         Http::assertSent(fn (Request $request) => $request->url() === 'http://engine.test/v1/scans/'.self::A.'/pin' && $request['pinned'] === true);
@@ -287,7 +303,7 @@ class ManagementTest extends TestCase
         Http::fake(['engine.test/v1/scans/bulk' => Http::response(['accepted' => [['id' => self::A, 'token' => 't', 'url' => 'https://a.example/']], 'rejected' => [['url' => 'http://10.0.0.1/', 'reason' => 'non_public_host']]], 202)]);
 
         $admin = UserFactory::new()->admin()->create();
-        Livewire::actingAs($admin)->test(NewScan::class)->call('toggleBulk')->assertSet('bulk', true)
+        Livewire::actingAs($admin)->test(NewScan::class)->call('setBulk', true)->assertSet('bulk', true)
             ->set('addresses', "a.example\nhttp://10.0.0.1/\nnot a url ftp://x.example")
             ->call('submit')
             ->assertRedirect(route('scans.all', ['statut' => 'active']))
@@ -309,13 +325,30 @@ class ManagementTest extends TestCase
         Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/scans/bulk') && count($request['urls']) === 12);
     }
 
+    public function test_the_recipients_of_an_administrator_apply_to_a_whole_list_and_a_member_has_none(): void
+    {
+        Http::fake(['engine.test/v1/scans/bulk' => Http::response(['accepted' => [['id' => self::A, 'token' => 't', 'url' => 'https://a.example/']], 'rejected' => []], 202)]);
+
+        Livewire::actingAs(UserFactory::new()->admin()->create())->test(NewScan::class)->call('setBulk', true)
+            ->set('addresses', 'a.example
+b.example')->set('recipients', 'client@example.com
+boss@example.com')->call('submit')->assertHasNoErrors();
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/scans/bulk') && $request['recipients'] === ['client@example.com', 'boss@example.com']);
+
+        Livewire::actingAs(UserFactory::new()->admin()->create())->test(NewScan::class)->call('setBulk', true)
+            ->set('addresses', 'a.example')->set('recipients', 'not an address')->call('submit')->assertHasErrors('recipients');
+
+        Livewire::actingAs($this->member())->test(NewScan::class)->set('bulk', true)->set('addresses', 'a.example')->set('recipients', 'client@example.com')->call('submit');
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/scans/bulk') && ! isset($request['recipients']));
+    }
+
     public function test_switching_between_one_and_several_analyses_never_shows_an_error_and_an_empty_list_asks_for_an_address(): void
     {
         Http::fake();
 
-        $form = Livewire::actingAs($this->member())->test(NewScan::class)->call('toggleBulk')->assertHasNoErrors()->call('toggleBulk')->assertHasNoErrors()->assertSet('bulk', false);
+        $form = Livewire::actingAs($this->member())->test(NewScan::class)->call('setBulk', true)->assertHasNoErrors()->call('setBulk', false)->assertHasNoErrors()->assertSet('bulk', false);
         $form->call('submit')->assertHasErrors('address');
-        $form->call('toggleBulk')->assertHasNoErrors()->call('submit')->assertHasErrors('addresses');
+        $form->call('setBulk', true)->assertHasNoErrors()->call('submit')->assertHasErrors('addresses');
         Http::assertNothingSent();
     }
 
@@ -582,6 +615,96 @@ class ManagementTest extends TestCase
         $this->deliver(['recipients' => ['not-an-address']], '43')->assertOk();
 
         Mail::assertNothingSent();
+    }
+
+    // ── A bulk list: one e-mail for the whole list ───────────────────────────
+
+    private const BATCH = 'abababababababababababababababab';
+
+    /** @param  list<array<string, mixed>>  $scans */
+    private function fakeBatch(array $scans): void
+    {
+        Http::fake([
+            'engine.test/v1/scans*' => Http::response(['items' => array_reverse($scans), 'total' => count($scans)]),
+            'engine.test/v1/public/*' => Http::response([], 503),
+        ]);
+    }
+
+    /** @return array<string, mixed> */
+    private function inList(string $host, string $status = 'done', int $quality = 70): array
+    {
+        return $this->scan(str_repeat('c', 32), null, $status, ['host' => $host, 'kind' => 'bulk', 'token' => str_repeat($host[0], 32), 'scores' => ['quality' => $quality]]);
+    }
+
+    public function test_a_list_sends_nothing_while_one_of_its_analyses_is_open(): void
+    {
+        config(['xiahdeh.engine.webhook_secrets' => ['test-webhook-secret-site']]);
+        Mail::fake();
+
+        $this->deliver(['kind' => 'bulk', 'batch' => self::BATCH, 'batchOpen' => 2], '91')->assertOk();
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_the_last_analysis_of_a_list_sends_one_e_mail_with_a_link_to_each_report_and_only_once(): void
+    {
+        config(['xiahdeh.engine.webhook_secrets' => ['test-webhook-secret-site']]);
+        Mail::fake();
+        $this->fakeBatch([$this->inList('a.example', 'done', 82), $this->inList('b.example', 'error'), $this->inList('c.example', 'canceled'), $this->inList('d.example', 'done', 55)]);
+
+        $this->deliver(['kind' => 'bulk', 'batch' => self::BATCH, 'batchOpen' => 0], '92')->assertOk();
+        $this->deliver(['kind' => 'bulk', 'batch' => self::BATCH, 'batchOpen' => 0], '93')->assertOk();   // the same list reported again: nothing more
+
+        Mail::assertSent(BatchReportMail::class, 1);
+        Mail::assertSent(BatchReportMail::class, function (BatchReportMail $mail) {
+            return $mail->hasTo('pierre@dupont.fr') && $mail->hasTo('marie@dupont.fr')
+                && array_column($mail->rows, 'host') === ['a.example', 'b.example', 'd.example']
+                && array_column($mail->rows, 'status') === ['done', 'failed', 'done']
+                && $mail->rows[0]['quality'] === 82 && str_contains($mail->rows[0]['link'], str_repeat('a', 32));
+        });
+        Mail::assertNotSent(ScanReportMail::class);
+
+        $mail = Mail::sent(BatchReportMail::class)->first();
+        $html = $mail->render();
+        $text = view($mail->content()->text, $mail->content()->with)->render();
+        foreach (['a.example', 'b.example', 'd.example', '82/100'] as $needle) {
+            $this->assertStringContainsString($needle, $html);
+            $this->assertStringContainsString($needle, $text);
+        }
+        $this->assertStringNotContainsString('c.example', $html, 'a canceled analysis is not listed');
+    }
+
+    public function test_a_list_closed_by_a_cancel_reports_on_the_analyses_that_did_finish(): void
+    {
+        config(['xiahdeh.engine.webhook_secrets' => ['test-webhook-secret-site']]);
+        Mail::fake();
+        $this->fakeBatch([$this->inList('a.example'), $this->inList('b.example', 'canceled')]);
+
+        $this->deliver(['kind' => 'bulk', 'batch' => self::BATCH, 'batchOpen' => 0], '94', 'scan.canceled')->assertOk();
+
+        Mail::assertSent(BatchReportMail::class, fn (BatchReportMail $mail) => count($mail->rows) === 1 && $mail->rows[0]['host'] === 'a.example');
+    }
+
+    public function test_a_list_where_everything_was_canceled_sends_nothing(): void
+    {
+        config(['xiahdeh.engine.webhook_secrets' => ['test-webhook-secret-site']]);
+        Mail::fake();
+        $this->fakeBatch([$this->inList('a.example', 'canceled'), $this->inList('b.example', 'canceled')]);
+
+        $this->deliver(['kind' => 'bulk', 'batch' => self::BATCH, 'batchOpen' => 0], '95', 'scan.canceled')->assertOk();
+
+        Mail::assertNothingSent();
+    }
+
+    public function test_a_list_of_one_analysis_keeps_the_usual_report(): void
+    {
+        config(['xiahdeh.engine.webhook_secrets' => ['test-webhook-secret-site']]);
+        Mail::fake();
+        $this->fakeBatch([$this->inList('solo.example')]);
+
+        $this->deliver(['kind' => 'bulk', 'batch' => self::BATCH, 'batchOpen' => 0], '96')->assertOk();
+        Mail::assertSent(ScanReportMail::class, fn (ScanReportMail $mail) => $mail->hasTo('pierre@dupont.fr'));
+        Mail::assertNotSent(BatchReportMail::class);
     }
 
     // ── PDF ─────────────────────────────────────────────────────────────────

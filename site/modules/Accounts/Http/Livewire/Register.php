@@ -13,11 +13,14 @@ use Modules\Accounts\Domain\Models\User;
 use Modules\Accounts\Domain\Support\Registration;
 use Modules\Accounts\Mail\NoticeMail;
 use Modules\Core\Support\Attempts;
+use Modules\Core\Support\Concerns\ChecksHumanity;
 
 /** Ask for an account (only while an administrator keeps registrations open). The account waits for approval and cannot sign in until then. */
 #[Layout('core::layouts.guest')]
 class Register extends Component
 {
+    use ChecksHumanity;
+
     public string $name = '';
 
     public string $email = '';
@@ -54,6 +57,9 @@ class Register extends Component
             'password' => ['required', 'same:passwordConfirmation', Password::defaults()],
             'passwordConfirmation' => ['required'],
         ], attributes: ['name' => __('name'), 'email' => __('e-mail'), 'password' => __('password'), 'passwordConfirmation' => __('password confirmation')]);
+        if (! $this->humanVerified()) {
+            return;
+        }
 
         $user = new User(['name' => trim($this->name), 'email' => $this->email, 'password' => $this->password]);
         $user->forceFill(['role' => UserRole::Member, 'status' => MemberStatus::Pending, 'locale' => app()->getLocale()])->save();

@@ -52,6 +52,16 @@ document.addEventListener('alpine:init', () => {
         init() { this.$nextTick(() => this.$dispatch('toast', { message: this.$el.dataset.message, type: this.$el.dataset.type || 'success' })); },
     }));
 
+    // Password field: the eye button shows or hides what is typed. Labels come from data attributes (translated by the server).
+    Alpine.data('passwordToggle', () => ({
+        shown: false,
+        toggle() { this.shown = !this.shown; },
+        get isShown() { return this.shown; },
+        get isHidden() { return !this.shown; },
+        get inputType() { return this.shown ? 'text' : 'password'; },
+        get toggleLabel() { return this.shown ? this.$root.dataset.hide : this.$root.dataset.show; },
+    }));
+
     // Toast center: Livewire components call $this->dispatch('toast', message: '...', type: 'success')
     Alpine.data('toasts', () => ({
         items: [],

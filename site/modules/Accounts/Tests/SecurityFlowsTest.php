@@ -23,6 +23,12 @@ class SecurityFlowsTest extends TestCase
 {
     use RefreshDatabase;
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        config(['xiahdeh.turnstile' => ['site_key' => null, 'secret' => null]]);   // the sign-in forms skip the anti-robot check without keys (one test turns it on)
+    }
+
     private function code(): string
     {
         return Mail::sent(LoginCodeMail::class)->last()->code;

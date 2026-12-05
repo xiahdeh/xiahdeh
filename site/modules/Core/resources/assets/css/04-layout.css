@@ -102,7 +102,7 @@
     .topbar__inner { padding-inline: var(--edge); }
     .page { padding-inline: var(--edge); }
     /* the same logo in the header and in the full-screen menu */
-    .topbar .brand img, .sidenav .brand img { height: 3.2rem; width: auto; max-width: 100%; object-fit: contain; }
+    .topbar .brand img, .sidenav .brand img { height: 4.4rem; width: auto; max-width: 100%; object-fit: contain; }
 }
 
 @media (max-width: 767px) {
@@ -110,22 +110,27 @@
     :root { --topbar-height: 6rem; --tabbar-height: 6rem; }
     .topbar__inner { padding: 0 var(--spacer-1-50); gap: var(--spacer-1-50); }
     .mainnav { display: none; }
+    /* Firefox for Android reports the system navigation bar as a bottom safe-area inset even without viewport-fit=cover, which
+       padded the bar with ~44px of empty white below its icons. The page never draws under that system bar, so there is no inset to keep. */
+    :root { --safe-bottom: 0px; }
     .topbar__actions .btn--create { display: none; }
-    .page { padding: var(--spacer-2) var(--spacer-1-50) calc(var(--tabbar-height) + var(--spacer-3)); }
+    /* The phone layout is a column the height of the screen: header, the page (the only thing that scrolls), bottom bar. The bar is
+       the last row of that column, not a `fixed` box: the browser's address bar sliding in and out of view resizes the viewport,
+       and a fixed bar follows it with a jump; here the document never scrolls, so the address bar never moves at all. */
+    html:has(body.has-sidenav) { height: 100%; overflow: hidden; scroll-padding-top: 0; }
+    body.has-sidenav { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; padding-left: 0; }
+    body.has-sidenav .topbar { position: static; flex: none; }
+    body.has-sidenav .page { flex: 1 1 auto; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; align-content: start; scroll-padding-top: var(--spacer-2); padding: var(--spacer-2) var(--spacer-1-50) var(--spacer-3); }
     .tabbar {
-        position: fixed;
+        flex: none;
         z-index: 55;
-        left: 0;
-        right: 0;
-        bottom: 0;
         display: grid;
         grid-auto-flow: column;
         grid-auto-columns: 1fr;
         height: calc(var(--tabbar-height) + var(--safe-bottom));
         padding-bottom: var(--safe-bottom);
-        /* Opaque: Firefox/Chrome on Android resize the viewport while their address bar slides, and a translucent blurred
-           fixed bar jumps or flickers during that (backdrop-filter is repainted each frame). No viewport-fit=cover in the
-           pages: with it Chrome reports the system navigation bar as a safe-area inset and the bar floats above the bottom. */
+        /* Opaque and plain (no blur, no transform). No viewport-fit=cover in the pages: with it Chrome reports the system
+           navigation bar as a safe-area inset and the bar floats above the bottom. */
         background: var(--white-color);
         border-top: 1px solid var(--line-color);
     }
@@ -166,7 +171,7 @@
 .auth-card { display: grid; gap: var(--spacer-2); }
 .auth-head { display: grid; gap: var(--spacer-1); justify-items: center; text-align: center; }
 .auth-head img { height: 6.4rem; width: auto; }
-.auth-links { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--spacer-1); font-size: var(--text-size-90); }
+.auth-links { display: flex; flex-wrap: wrap; justify-content: center; text-align: center; gap: var(--spacer-0-75) var(--spacer-2); font-size: var(--text-size-90); }
 
 /* ---------- Side menu (desktop >= 992px): collapsible to an icon rail, remembered per browser ---------- */
 :root { --side-w: 26rem; }
@@ -284,6 +289,7 @@ html[data-sidenav="collapsed"] .sidenav__legal { display: none; }
     .topbar__inner .brand { min-width: 0; flex: 0 1 auto; }
     .topbar__actions { gap: var(--spacer-1-50); }
     .topbar .icon-btn, .sidenav .sidenav__close { width: 4rem; height: 4rem; }
+    .topbar .brand img, .sidenav .brand img { height: 4rem; }
     .tabbar a { min-width: 0; font-size: 1rem; letter-spacing: -0.01em; }
     /* A long label wraps instead of pushing the page wider than the screen */
     .btn { white-space: normal; text-align: center; line-height: 1.25; padding-top: 0.8rem; padding-bottom: 0.8rem; max-width: 100%; }

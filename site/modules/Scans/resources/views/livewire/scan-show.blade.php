@@ -5,7 +5,7 @@
             <x-ui::icon-button square icon="arrow-left" :label="__('My scans')" :href="route('scans.index')" wire:navigate.hover />
             @unless ($unavailable)
                 @php $pinned = (bool) ($scan['pinned'] ?? false); $finished = ! $running && ($scan['status'] ?? null) === 'done'; @endphp
-                <x-ui::icon-button square variant="star" icon="star" :solid="$pinned" :active="$pinned" :label="$pinned ? __('Unpin') : __('Pin')" wire:click="pin({{ $pinned ? 'false' : 'true' }})" />
+                <x-ui::icon-button square variant="star" icon="star" :solid="$pinned" :active="$pinned" :label="$pinned ? __('Remove from favourites') : __('Add to favourites')" wire:click="pin({{ $pinned ? 'false' : 'true' }})" />
                 @if ($finished)
                     <x-scans::pdf-button />
                     <x-scans::analysis-switch :history="$history" :current="$scan['id']" :query="$complete ? ['vue' => 'complete'] : []" />

@@ -81,6 +81,9 @@ class ScanShow extends Component
         $this->filter = in_array($this->filter, self::FILTERS, true) ? $this->filter : 'failed';
         $this->range = ChartWindow::range($this->range);
         $this->shift = max(0, min($this->shift, 520));
+        if ($this->range === ChartWindow::CUSTOM && $this->from === '' && $this->to === '') {
+            [$this->from, $this->to] = ChartWindow::defaultDates();
+        }
     }
 
     public function updatedRange(): void
@@ -92,7 +95,11 @@ class ScanShow extends Component
     /** The arrows of the chart: 1 = one period further into the past, -1 = one period back toward today. */
     public function shiftChart(int $direction): void
     {
-        $this->shift += $direction <=> 0;
+        if ($this->range === ChartWindow::CUSTOM) {
+            [$this->from, $this->to] = ChartWindow::shiftDates($this->from, $this->to, $direction);
+        } else {
+            $this->shift += $direction <=> 0;
+        }
         $this->normalize();
     }
 
@@ -172,7 +179,7 @@ class ScanShow extends Component
 
     public function pin(ManageScans $scans, bool $pinned): void
     {
-        $this->run(fn () => $scans->pin($this->id, $pinned), $pinned ? __('Analysis pinned.') : __('Analysis unpinned.'));
+        $this->run(fn () => $scans->pin($this->id, $pinned), $pinned ? __('Analysis added to favourites.') : __('Analysis removed from favourites.'));
     }
 
     /** Deletes this analysis for good (the engine stops it first if it is still running), then goes back: to a new analysis if it was running, else to the list. */

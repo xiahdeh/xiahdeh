@@ -63,22 +63,25 @@
 .pager__info { color: var(--gray-text); font-size: var(--text-size-90); }
 .pager__size { display: flex; align-items: center; gap: var(--spacer-1); color: var(--gray-text); font-size: var(--text-size-90); }
 .pager__size .select { width: auto; min-width: 8rem; }
-.pager__nav { display: flex; align-items: center; gap: var(--spacer-1); }
+.pager__nav { display: flex; align-items: center; gap: var(--spacer-1-50); }
 .pager__page { font-weight: 600; white-space: nowrap; }
 .icon-btn[disabled] { opacity: 0.45; cursor: not-allowed; }
 .icon-btn--square { border-radius: var(--radius); }
 .icon-btn:hover { background: var(--tertiary-color); text-decoration: none; }
+/* Hover, focus and click fill the button with its colour and turn the icon white: neutral = the brand blue, then one colour per meaning */
+.icon-btn:is(:hover, :focus-visible, :active):not([disabled]) { background: var(--primary-color); border-color: var(--primary-color); color: var(--white-color); }
 .icon-btn:active { transform: scale(0.94); }
 .icon-btn .icon { width: 1.9rem; height: 1.9rem; }
 .icon-btn.is-active { color: var(--primary-color); }
 /* The colour tells what an icon button does: blue = the main action, red = delete/stop, gold = favourite; neutral = everything else. */
 .icon-btn--primary { border-color: var(--primary-color-alt); color: var(--primary-color); }
-.icon-btn--primary:hover, .icon-btn--primary:focus-visible { background: var(--primary-tint); }
 .icon-btn--danger { border-color: var(--red-color); color: var(--red-color); }
-.icon-btn--danger:hover, .icon-btn--danger:focus-visible { background: var(--red-color); color: var(--white-color); }
+.icon-btn--danger:is(:hover, :focus-visible, :active):not([disabled]) { background: var(--red-color); border-color: var(--red-color); }
 .icon-btn--star { border-color: var(--yellow-color); color: var(--yellow-color); }
-.icon-btn--star:hover, .icon-btn--star:focus-visible { background: var(--yellow-color-alt); }
-.icon-btn--star.is-active { background: var(--yellow-color-alt); color: var(--yellow-color); }
+.icon-btn--star:is(:hover, :focus-visible, :active):not([disabled]) { background: var(--yellow-color); border-color: var(--yellow-color); }
+.icon-btn--star:is(:hover, :focus-visible, :active):not([disabled]) .icon { fill: currentColor; }
+/* Switched on: solid background, white icon. */
+.icon-btn--star.is-active, .icon-btn--star.is-active:is(:hover, :focus-visible, :active):not([disabled]) { background: var(--yellow-color); border-color: var(--yellow-color); color: var(--white-color); }
 .icon-btn--sm { width: 3.6rem; height: 3.6rem; }
 /* Fingers: comfortable targets (44px and more) on touch screens */
 @media (pointer: coarse) { .icon-btn--sm { width: 4.4rem; height: 4.4rem; } }
@@ -166,6 +169,12 @@
 .input-group { position: relative; }
 .input-group .icon { position: absolute; left: var(--spacer-1-25); top: 50%; translate: 0 -50%; color: var(--gray-text); width: 1.8rem; height: 1.8rem; pointer-events: none; }
 .input-group .input { padding-left: 4.4rem; }
+/* A control with something after it: the eye button of a password */
+.input-affix { position: relative; }
+.input-affix .input { padding-right: 5rem; }
+.input-affix__toggle { position: absolute; right: var(--spacer-0-50); top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 3.6rem; height: 3.6rem; padding: 0; border: 0; border-radius: var(--border-radius-full); background: transparent; color: var(--gray-text); cursor: pointer; }
+.input-affix__toggle:hover, .input-affix__toggle:focus-visible { background: var(--tertiary-color); color: var(--black-color); }
+.input-affix__toggle .icon { width: 2rem; height: 2rem; }
 /* A field of chips (x-ui::tags-input): looks like a text field, the chips and the typing area share its box */
 .tags {
     display: flex;
@@ -175,7 +184,7 @@
     min-height: 4.4rem;
     max-height: 24rem;
     overflow-y: auto;
-    padding: var(--spacer-0-50) var(--spacer-1);
+    padding: var(--spacer-0-50) var(--spacer-1-50);   /* the same side padding as .input: the text starts at the same place in every field */
     border: 1px solid var(--gray-color-alt);
     border-radius: var(--radius);
     background: var(--white-color);
@@ -208,7 +217,7 @@
 
 .form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--spacer-1-50); }
 .form-grid .span-2 { grid-column: span 2; }
-.form-actions { display: flex; flex-wrap: wrap; gap: var(--spacer-1); justify-content: space-between; align-items: center; margin-top: var(--spacer-2); }
+.form-actions { display: flex; flex-wrap: wrap; gap: var(--spacer-1-50); justify-content: space-between; align-items: center; margin-top: var(--spacer-2); }
 
 /* Pills: single or multiple choice (Yes/No, room count...). Toggle by clicking again. */
 .pills { display: flex; flex-wrap: wrap; gap: var(--spacer-0-75); }
@@ -367,7 +376,7 @@ html[data-navigating] .page > .nav-skeleton--wire { display: block; bottom: auto
 .dropdown__item:hover { background: var(--tertiary-color); text-decoration: none; }
 .dropdown__item--danger { color: var(--red-color); }
 .locale-switcher { display: flex; flex-wrap: wrap; gap: var(--spacer-0-50); }
-.locale-switcher a { padding: var(--spacer-0-25) var(--spacer-0-75); border-radius: var(--border-radius-full); color: var(--black-color); text-decoration: none; font-size: var(--text-size-90); }
+.locale-switcher a { display: inline-flex; align-items: center; gap: var(--spacer-0-75); padding: var(--spacer-0-25) var(--spacer-0-75); border-radius: var(--border-radius-full); color: var(--black-color); text-decoration: none; font-size: var(--text-size-90); }
 .locale-switcher a:hover { background: var(--tertiary-color); }
 .locale-switcher a[aria-current] { background: var(--primary-tint); color: var(--primary-dark); font-weight: 700; }
 .locale-switcher--menu { padding: var(--spacer-0-50) var(--spacer-1-25); }
@@ -421,7 +430,7 @@ html[data-navigating] .page > .nav-skeleton--wire { display: block; bottom: auto
 .drawer__head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacer-1); padding: var(--spacer-1-50) var(--spacer-2); border-bottom: 1px solid var(--line-color); }
 .drawer__title { font-size: 2.2rem; }
 .drawer__body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--spacer-2); display: grid; gap: var(--spacer-2); align-content: start; }
-.drawer__foot { display: flex; justify-content: space-between; gap: var(--spacer-1); padding: var(--spacer-1-50) var(--spacer-2) calc(var(--spacer-1-50) + var(--safe-bottom)); border-top: 1px solid var(--line-color); background: var(--white-color); }
+.drawer__foot { display: flex; justify-content: space-between; gap: var(--spacer-1-50); padding: var(--spacer-1-50) var(--spacer-2) calc(var(--spacer-1-50) + var(--safe-bottom)); border-top: 1px solid var(--line-color); background: var(--white-color); }
 @keyframes drawer-in { from { transform: translateX(100%); } to { transform: none; } }
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 /* Administration: protection pages */
@@ -439,7 +448,7 @@ html[data-navigating] .page > .nav-skeleton--wire { display: block; bottom: auto
 /* Same level as the entries around it: a dash in the icon column marks the lines as belonging to the entry above. */
 .submenu__list { display: grid; gap: 0.2rem; padding: 0 0 var(--spacer-0-50); }
 .submenu__list .dropdown__item { padding: var(--spacer-0-75) var(--spacer-1-25); font-weight: 400; }
-.submenu__list .dropdown__item::before { content: "–"; flex: none; width: 2rem; text-align: center; color: var(--gray-text); }
+.flag { flex: none; width: 2rem; height: auto; aspect-ratio: 3 / 2; border-radius: 0.3rem; box-shadow: 0 0 0 1px var(--line-color); }
 .submenu__check { margin-left: auto; width: 1.8rem; height: 1.8rem; color: var(--primary-color); }
 .team-label:empty { display: none; }
 .team-label .icon { width: 1.4rem; height: 1.4rem; vertical-align: -0.2rem; }

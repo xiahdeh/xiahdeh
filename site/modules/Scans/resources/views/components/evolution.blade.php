@@ -11,26 +11,23 @@
     @if ($window)
         <div class="scans__range">
             <div class="scans__range-nav">
-                @unless ($window['custom'])
-                    <x-ui::icon-button square icon="chevron-left" :label="__('Earlier analyses')" wire:click="shiftChart(1)" :disabled="! $window['older']" />
-                @endunless
+                <x-ui::icon-button square icon="chevron-left" :label="__('Earlier analyses')" wire:click="shiftChart(1)" :disabled="! $window['older'] || $window['invalid']" />
                 <p class="scans__range-label" aria-live="polite">{{ Format::date($window['from'], 'j M Y') }} – {{ Format::date($window['to'], 'j M Y') }}</p>
-                @unless ($window['custom'])
-                    <x-ui::icon-button square icon="chevron-right" :label="__('Later analyses')" wire:click="shiftChart(-1)" :disabled="! $window['newer']" />
-                @endunless
+                <x-ui::icon-button square icon="chevron-right" :label="__('Later analyses')" wire:click="shiftChart(-1)" :disabled="! $window['newer'] || $window['invalid']" />
             </div>
             <div class="scans__range-pick">
                 <label class="sr-only" for="chart-range">{{ __('Period') }}</label>
                 <select id="chart-range" class="select" wire:model.live="range">
                     @foreach ($periods as $value => $label)<option value="{{ $value }}">{{ $label }}</option>@endforeach
                 </select>
-                @if ($window['custom'])
-                    <label class="sr-only" for="chart-from">{{ __('From') }}</label>
-                    <input id="chart-from" class="input" type="date" wire:model.live="from" max="{{ now()->format('Y-m-d') }}">
-                    <label class="sr-only" for="chart-to">{{ __('To') }}</label>
-                    <input id="chart-to" class="input" type="date" wire:model.live="to" max="{{ now()->format('Y-m-d') }}">
+                @if ($window['picking'])
+                    <label class="scans__date"><span>{{ __('From') }}</span>
+                        <input id="chart-from" class="input" type="date" wire:model.live="from" max="{{ now()->format('Y-m-d') }}" @if ($window['invalid']) aria-invalid="true" aria-describedby="chart-range-error" @endif></label>
+                    <label class="scans__date"><span>{{ __('To') }}</span>
+                        <input id="chart-to" class="input" type="date" wire:model.live="to" max="{{ now()->format('Y-m-d') }}" @if ($window['invalid']) aria-invalid="true" aria-describedby="chart-range-error" @endif></label>
                 @endif
             </div>
+            @if ($window['invalid'])<p class="field__error scans__range-error" id="chart-range-error" role="alert">{{ __('The start date must not be after the end date.') }}</p>@endif
         </div>
     @endif
     @if ($window && $history === [])

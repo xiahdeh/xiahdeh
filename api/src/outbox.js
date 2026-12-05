@@ -12,7 +12,7 @@ export function signPayload(secret, timestamp, body) {
 }
 
 /**
- * Durable event outbox. Events (scan finished / failed) are stored first, then
+ * Durable event outbox. Events (scan finished / failed / canceled) are stored first, then
  * delivered to the owning client's webhook, signed, with exponential backoff, so
  * a client outage never loses a notification. The target URL and secret are read
  * from the client record at delivery time (set by the operator with
@@ -27,6 +27,7 @@ export function createOutbox({ db, clients, log, now = Date.now, fetchImpl = fet
     abandon: db.prepare("UPDATE events SET state = 'abandoned', attempts = attempts + 1, last_error = ? WHERE id = ?"),
     purge: db.prepare("DELETE FROM events WHERE state != 'pending' AND created_at < ?"),
     pending: db.prepare("SELECT COUNT(*) AS n FROM events WHERE state = 'pending'"),
+    batchOpen: db.prepare("SELECT COUNT(*) AS n FROM scans WHERE batch = ? AND status IN ('queued', 'running')"),
   };
 
   let timer = null;
@@ -48,6 +49,8 @@ export function createOutbox({ db, clients, log, now = Date.now, fetchImpl = fet
       recipients: scan.recipients,
       owner: scan.owner,
       scheduleId: scan.scheduleId,
+      batch: scan.batch,
+      batchOpen: scan.batch ? q.batchOpen.get(scan.batch).n : 0, // 0 on the last event of a list: the moment to report on the whole list
       locale: scan.locale,
       scores: scan.scores,
       error: scan.error,

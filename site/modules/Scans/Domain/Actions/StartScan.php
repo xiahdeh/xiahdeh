@@ -37,11 +37,12 @@ final class StartScan
     /**
      * Many addresses (one per line, any separator) at once, the first $max of them.
      *
+     * @param  list<string>  $recipients  who gets the report of each one by e-mail (already checked by the caller)
      * @return array{accepted: int, rejected: list<string>} the addresses the engine refused
      *
      * @throws EngineException
      */
-    public function bulk(string $text, int $max = self::MAX_BULK_MEMBER): array
+    public function bulk(string $text, int $max = self::MAX_BULK_MEMBER, array $recipients = []): array
     {
         $urls = [];
         $rejected = [];
@@ -57,7 +58,7 @@ final class StartScan
             return ['accepted' => 0, 'rejected' => $rejected];
         }
 
-        $result = $this->engine->createBulk(array_slice(array_values($urls), 0, $max), ScanAccess::owner());
+        $result = $this->engine->createBulk(array_slice(array_values($urls), 0, $max), ScanAccess::owner(), $recipients);
 
         return [
             'accepted' => count($result['accepted']),

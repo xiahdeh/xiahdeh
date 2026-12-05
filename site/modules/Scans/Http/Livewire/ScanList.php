@@ -141,7 +141,7 @@ class ScanList extends Component
 
     public function pin(ManageScans $scans, string $id, bool $pinned): void
     {
-        $this->run(fn () => $scans->pin($id, $pinned), $pinned ? __('Pinned.') : __('Unpinned.'), __('This analysis no longer exists.'));
+        $this->run(fn () => $scans->pin($id, $pinned), $pinned ? __('Added to favourites.') : __('Removed from favourites.'), __('This analysis no longer exists.'));
     }
 
     public function cancelSelected(ManageScans $scans): void
@@ -169,7 +169,7 @@ class ScanList extends Component
         $ids = $this->selectedIds();
         $done = $this->run(fn () => $scans->many($pinned ? 'pin' : 'unpin', $ids), null, null);
         if ($done !== null) {
-            $this->toast(trans_choice($pinned ? ':count analysis pinned.|:count analyses pinned.' : ':count analysis unpinned.|:count analyses unpinned.', $done), $done > 0 ? 'success' : 'warning');
+            $this->toast(trans_choice($pinned ? ':count analysis added to favourites.|:count analyses added to favourites.' : ':count analysis removed from favourites.|:count analyses removed from favourites.', $done), $done > 0 ? 'success' : 'warning');
         }
     }
 
@@ -275,7 +275,20 @@ class ScanList extends Component
             'client' => $this->origin === 'users' ? $siteClient : null,
             'not_client' => $this->origin === 'api' ? $siteClient : null,
             'q' => $this->search ?: null,
+            'q_owner' => $this->matchingOwners(),
         ], fn ($value) => $value !== null && $value !== false);
+    }
+
+    /** Accounts whose name or e-mail contains the search text (administrators, all analyses): their analyses answer the search too. */
+    private function matchingOwners(): ?string
+    {
+        if ($this->scope !== 'all' || $this->search === '') {
+            return null;
+        }
+        $needle = mb_strtolower($this->search);
+        $ids = User::query()->whereRaw('instr(lower(name), ?) > 0', [$needle])->orWhereRaw('instr(lower(email), ?) > 0', [$needle])->limit(50)->pluck('id');
+
+        return $ids->isEmpty() ? null : $ids->implode(',');
     }
 
     /**

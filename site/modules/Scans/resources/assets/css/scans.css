@@ -21,12 +21,15 @@
 .scans__form > .field { flex: 1; min-width: 0; }
 .scans__new .chip-row { justify-content: center; }
 .scans__new .scans__fields { max-width: 68rem; }
-.input--lg { min-height: 5.2rem; font-size: 1.7rem; }
+.input--lg { min-height: 5.2rem; }
 .scans__form .btn { min-height: 5.2rem; padding-inline: var(--spacer-2-50); }
-.scans__form .tags { min-height: 5.2rem; }
-.scans__form .input-group .icon { left: var(--spacer-1-50); width: 2.2rem; height: 2.2rem; }
-.scans__form .input-group .input { padding-left: 5.2rem; }
-.scans__fields .turnstile, .scans__switch-form { display: flex; justify-content: center; }
+.scans__fields .tags { min-height: 5.2rem; }
+.scans__hero .scans__fields { justify-items: stretch; }
+.scans__hero .segmented { width: 100%; max-width: 36rem; }
+.scans__hero .segmented button { flex: 1; justify-content: center; padding-inline: var(--spacer-1); }
+@media (max-width: 478px) { .scans__hero .segmented button { padding-inline: var(--spacer-0-75); font-size: var(--text-size-90); } }
+.scans__fields .turnstile { display: flex; justify-content: center; }
+.scans__basis { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--spacer-0-75) var(--spacer-1); color: var(--gray-text); font-size: var(--text-size-90); }
 @media (max-width: 478px) {
     .scans__form { flex-direction: column; align-items: stretch; }
     .scans__form .btn { width: 100%; }
@@ -47,24 +50,40 @@
 .scans__row-main { display: grid; min-width: 0; }
 .scans__row-main strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scans__filters { display: flex; flex-wrap: wrap; gap: var(--spacer-1); }
-.scans__search { flex: 1 1 24rem; min-width: 0; }
+.scans__search { flex: 1 1 34rem; min-width: 0; }
 .scans__filters .select { flex: 0 1 22rem; }
 .scans__bulk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacer-1); padding: var(--spacer-1) var(--spacer-1-50); border-radius: var(--radius); background: var(--primary-tint); }
-.scans__item { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; gap: var(--spacer-1) var(--spacer-1-50); align-items: center; padding: var(--spacer-1) 0; border-bottom: 1px solid var(--line-color); }
+.scans__item { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--spacer-1) var(--spacer-1-50); align-items: center; padding: var(--spacer-1) 0; border-bottom: 1px solid var(--line-color); }
 .scans__item:last-of-type { border-bottom: 0; }
 .scans__check { width: 2rem; height: 2rem; accent-color: var(--primary-color); }
-.scans__row-link { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--spacer-1-50); align-items: center; min-width: 0; color: inherit; }
+.scans__row-link { display: grid; min-width: 0; color: inherit; }
+/* The whole row opens the analysis; the checkbox and the buttons sit above that layer. */
+a.scans__row-link::after { content: ""; position: absolute; inset: 0; }
+.scans__check, .scans__row-actions { position: relative; z-index: 1; }
 .scans__row-link:hover { text-decoration: none; }
 .scans__row-link:hover strong { color: var(--primary-color); }
-.scans__row-state { display: flex; align-items: center; gap: var(--spacer-0-50); }
-.scans__row-actions { display: flex; gap: var(--spacer-1-50); }
-.scans__pin { width: 1.8rem; height: 1.8rem; color: var(--orange-color); }
-.scans__schedule { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+.scans__row-title { display: flex; align-items: center; gap: var(--spacer-1); min-width: 0; line-height: 1.2; }
+.scans__bubble { flex: none; width: 1rem; height: 1rem; border-radius: 50%; background: var(--gray-color); }
+.scans__bubble--green { background: var(--green-color); }
+.scans__bubble--red { background: var(--red-color); }
+.scans__bubble--primary { background: var(--primary-color); }
+.scans__bubble--orange { background: var(--orange-color); }
+.scans__row-actions { display: flex; align-items: center; gap: var(--spacer-1-50); }
+/* The grade stands beside the favourite button and is as tall as it (4.4rem); its score is in the tooltip. */
+.scans__row-grade .grade__hex { width: 3.8rem; }
+.scans__row-grade .grade__letter { font-size: 1.8rem; }
+.scans__row-grade .grade__score { display: none; }
+/* Tablets and phones: the grade and the buttons stand one under the other on the right (a schedule keeps its buttons on one line). */
+@media (max-width: 991px) {
+    .scans__row-actions { flex-direction: column; align-self: start; }
+    .scans__schedule .scans__row-actions { flex-direction: row; align-self: center; }
+    .scans__new { width: 100%; justify-content: center; }
+    .scans__filters .scans__search { flex-basis: 100%; }
+    .scans__filters .select { flex: 1 1 calc(50% - var(--spacer-1) / 2); min-width: 0; }
+}
 @media (max-width: 767px) {
-    .scans__item { grid-template-columns: auto minmax(0, 1fr); }
-    .scans__row-state, .scans__row-actions { grid-column: 2; }
     .scans__schedule { grid-template-columns: auto minmax(0, 1fr); }
-    .scans__schedule .scans__row-state, .scans__schedule .scans__row-actions { grid-column: 2; }
+    .scans__schedule .scans__row-actions { grid-column: 2; }
 }
 
 /* ── Progress ──────────────────────────────────────────────────────────── */
@@ -245,7 +264,11 @@
 /* ── Progress chart and the list of the analyses of an address (header button) ── */
 .scans__chart-line.is-off { display: none; }
 .scans__range { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacer-1) var(--spacer-1-50); margin-bottom: var(--spacer-1-50); }
-.scans__range-nav, .scans__range-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacer-1); min-width: 0; }
+.scans__range-nav, .scans__range-pick { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacer-1-50); min-width: 0; }
+.scans__range-pick:has(.scans__date) .select { flex-basis: 100%; }
+.scans__range-error { flex: 1 0 100%; }
+.scans__date { display: grid; gap: var(--spacer-0-25); flex: 1 1 14rem; min-width: 0; color: var(--gray-text); font-size: var(--text-size-90); font-weight: 600; }
+.scans__date .input { width: 100%; }
 .scans__range-label { min-width: 0; font-weight: 600; text-align: center; }
 .scans__range-pick .select, .scans__range-pick .input { width: auto; min-width: 0; flex: 1 1 14rem; }
 .scans__legend-tools { display: flex; flex-wrap: wrap; gap: var(--spacer-1-50); margin-bottom: var(--spacer-0-75); font-size: var(--text-size-90); }
@@ -259,11 +282,22 @@
 .scans__tip { position: absolute; z-index: 5; min-width: 19rem; max-width: min(26rem, 100%); display: grid; gap: var(--spacer-0-75); padding: var(--spacer-1-50); border: 1px solid var(--line-color); border-radius: var(--radius); background: var(--white-color); box-shadow: var(--shadow-1); font-size: var(--text-size-90); --tx: -50%; --ty: calc(-100% - 1.2rem); transform: translate(var(--tx), var(--ty)); width: max-content; }
 .scans__tip[hidden] { display: none; }
 .scans__tip--below { --ty: 1.2rem; }
+.scans__tip-title { text-align: center; }
+.scans__tip-foot { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--spacer-1-50); text-align: center; }
 .scans__tip dl { display: grid; gap: var(--spacer-0-25); }
 .scans__tip dl div { display: flex; justify-content: space-between; gap: var(--spacer-2); }
 .scans__tip dt { color: var(--gray-text); }
 .scans__tip .is-sub { padding-left: var(--spacer-1-50); font-size: var(--text-size-90); }
 .scans__tip dd { font-weight: 700; }
+/* Tablets and phones: the period picker spans the width; the details of a point sit in a fixed place under the chart, centred, so they do not jump from one analysis to the next. */
+@media (max-width: 991px) {
+    .scans__range { flex-direction: column; align-items: stretch; }
+    .scans__range-nav { justify-content: space-between; flex-wrap: nowrap; }
+    .scans__range-pick { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .scans__range-pick .select { grid-column: 1 / -1; width: 100%; }
+    .scans__range-pick:has(.scans__date) .select { flex-basis: auto; }
+    .scans__tip { position: static; transform: none; width: auto; min-width: 0; max-width: 32rem; margin: var(--spacer-1-50) auto 0; }
+}
 @media (max-width: 478px) {
     .scans__chart-axis { font-size: 20px; }
     .scans__chart-axis--x:not(.is-end) { display: none; }
@@ -277,8 +311,8 @@
 .scans__cta-text p { margin-top: var(--spacer-0-25); color: var(--white-color); }
 .scans__cta-button { flex: none; background: var(--white-color); color: var(--primary-dark); }
 .scans__cta-button:hover { background: var(--primary-tint); color: var(--primary-dark); }
-@media (max-width: 767px) {
-    .scans__cta { flex-direction: column; align-items: flex-start; }
+@media (max-width: 991px) {
+    .scans__cta { flex-direction: column; align-items: center; text-align: center; }
 }
 .scans__tool a .icon, .scans__explain a .icon, .scans__drawer a .icon { display: inline-block; width: 1.6rem; height: 1.6rem; vertical-align: -0.2em; }
 .scans__pillar-head > div { min-width: 0; }
@@ -319,6 +353,7 @@
 }
 /* ── Tags and header card of an analysis ───────────────────────────────── */
 .scans__tags { display: flex; flex-wrap: wrap; gap: var(--spacer-0-75); }
+.scans__basis .scans__tags { justify-content: center; }
 .scans__chip { display: inline-flex; align-items: center; gap: var(--spacer-0-50); max-width: 100%; padding: 0.2rem var(--spacer-0-75); border: 1px solid var(--line-color); border-radius: var(--radius); background: var(--white-color-alt); color: var(--black-color); font-size: var(--text-size-80); font-weight: 600; }
 .scans__chip span:not(.sr-only) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .scans__chip .icon { width: 1.4rem; height: 1.4rem; flex: none; color: var(--primary-color); }

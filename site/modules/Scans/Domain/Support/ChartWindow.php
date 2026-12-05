@@ -28,7 +28,8 @@ final class ChartWindow
     /**
      * @param  list<array<string, mixed>>  $history  the engine's history of the address (finishedAt in milliseconds)
      * @param  int  $shift  how many periods back (0 = ending today)
-     * @return array{points: list<array<string, mixed>>, from: CarbonImmutable, to: CarbonImmutable, older: bool, newer: bool, custom: bool}
+     * @return array{points: list<array<string, mixed>>, from: CarbonImmutable, to: CarbonImmutable, older: bool, newer: bool, custom: bool, picking: bool, invalid: bool} custom = two usable dates are
+     *                                                                                                                                                                     set; picking = the custom period is chosen (so the date fields show); invalid = dates given but start after end
      */
     public static function apply(array $history, string $range, int $shift, string $from, string $to, ?string $currentKey, ?CarbonInterface $now = null): array
     {
@@ -59,7 +60,40 @@ final class ChartWindow
             }
         }
 
-        return ['points' => $points, 'from' => $start, 'to' => $end, 'older' => $older, 'newer' => $newer, 'custom' => $custom !== null];
+        return [
+            'points' => $points, 'from' => $start, 'to' => $end, 'older' => $older, 'newer' => $newer,
+            'custom' => $custom !== null,
+            'picking' => $range === self::CUSTOM,
+            'invalid' => $range === self::CUSTOM && $custom === null && $from !== '' && $to !== '',
+        ];
+    }
+
+    /** What a custom period starts with: the last month, as two `Y-m-d` dates. */
+    public static function defaultDates(?CarbonInterface $now = null): array
+    {
+        $today = CarbonImmutable::instance($now ?? now())->setTimezone(Format::TIMEZONE)->startOfDay();
+
+        return [self::back($today, 'months', 1)->format('Y-m-d'), $today->format('Y-m-d')];
+    }
+
+    /** A custom period moved one length of itself into the past (direction 1) or toward today (-1), never past today. Unusable dates are returned as they are. */
+    public static function shiftDates(string $from, string $to, int $direction, ?CarbonInterface $now = null): array
+    {
+        $dates = self::dates(self::CUSTOM, $from, $to);
+        if ($dates === null) {
+            return [$from, $to];
+        }
+        $today = CarbonImmutable::instance($now ?? now())->setTimezone(Format::TIMEZONE)->startOfDay();
+        $days = (int) round($dates[0]->startOfDay()->diffInDays($dates[1]->startOfDay())) + 1;
+        $step = $days * ($direction <=> 0);
+        $start = $dates[0]->startOfDay()->subDays($step);
+        $end = $dates[1]->startOfDay()->subDays($step);
+        if ($end > $today) {
+            $end = $today;
+            $start = $today->subDays($days - 1);
+        }
+
+        return [$start->format('Y-m-d'), $end->format('Y-m-d')];
     }
 
     /** The two dates of a custom range, start of the first day and end of the last, or null when the range is not custom or the dates are not usable. */

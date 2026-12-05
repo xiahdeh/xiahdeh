@@ -142,8 +142,6 @@ class EcosystemPanel extends Component
                 $lines[] = $this->packageLine((string) $name, $package);
             }
         }
-        // What needs a move first.
-        usort($lines, fn (Check $a, Check $b) => [$b->needsAttention(), $a->label] <=> [$a->needsAttention(), $b->label]);
 
         return $lines;
     }

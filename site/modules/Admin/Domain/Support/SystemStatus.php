@@ -205,7 +205,8 @@ final class SystemStatus
         $percent = (int) round($free / $total * 100);
         $detail = __(':free free of :total (:percent%)', ['free' => $this->size($free), 'total' => $this->size($total), 'percent' => $percent]);
 
-        return $percent < 10 ? Check::bad($label, $detail) : ($percent < 20 ? Check::warn($label, $detail) : Check::ok($label, $detail));
+        // Free space: 30 % and more is fine, from 20 % it is worth a look, below that it is a problem.
+        return $percent >= 30 ? Check::ok($label, $detail) : ($percent >= 20 ? Check::warn($label, $detail) : Check::bad($label, $detail));
     }
 
     /** @return list<Check> */

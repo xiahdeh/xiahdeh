@@ -100,8 +100,10 @@ paths:
         - { name: client, in: query, description: 'Administrateur : seulement les scans faits par ce client (voir `/v1/me`).', schema: { $ref: '#/components/schemas/Hex32' } }
         - { name: not_client, in: query, description: 'Administrateur : les scans de tous les autres clients (par exemple, ceux de l''API par rapport au site).', schema: { $ref: '#/components/schemas/Hex32' } }
         - { name: schedule, in: query, description: Identifiant d'un planning., schema: { $ref: '#/components/schemas/Hex32' } }
+        - { name: batch, in: query, description: Identifiant d'une liste lancée par `POST /v1/scans/bulk`., schema: { $ref: '#/components/schemas/Hex32' } }
         - { name: host, in: query, schema: { type: string } }
         - { name: q, in: query, description: Recherche dans l'URL et l'e-mail., schema: { type: string, maxLength: 100 } }
+        - { name: q_owner, in: query, description: 'Avec `q` : propriétaires (séparés par des virgules, 50 au plus) dont les scans correspondent aussi à la recherche, même si l''URL et l''e-mail ne contiennent pas le texte (l''appelant a trouvé le texte dans leur nom).', schema: { type: string, examples: ['12,31'] } }
       responses:
         '200':
           description: Page de résultats (du plus récent au plus ancien)
@@ -129,6 +131,8 @@ paths:
               required: [urls]
               properties:
                 urls: { type: array, minItems: 1, maxItems: 500, items: { type: string } }
+                owner: { type: string, description: Référence du propriétaire, appliquée à chaque scan de la liste. }
+                recipients: { type: array, items: { type: string, format: email }, description: 'Adresses concernées par la liste ; chaque scan les porte, et le webhook de la **dernière** analyse de la liste (`batchOpen` à 0) est le moment d envoyer un seul message pour toute la liste.' }
       responses:
         '202':
           description: Résultat détaillé
@@ -137,6 +141,7 @@ paths:
               schema:
                 type: object
                 properties:
+                  batch: { $ref: '#/components/schemas/Hex32', description: Identifiant de la liste (filtre `batch` de `GET /v1/scans`). }
                   accepted:
                     type: array
                     items:
@@ -358,6 +363,26 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '503': { description: Indisponible pour le moment (`busy`) }
 
+  /v1/stats:
+    get:
+      tags: [Administration]
+      summary: Durée des scans
+      description: >-
+        Rôle autorisé — `admin`. Durée de chaque scan terminé = de son dernier démarrage à sa fin. Le cumul est tenu à part des scans :
+        la purge des anciens scans ne change pas la moyenne, qui porte sur tous les scans terminés depuis toujours.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  completed: { type: integer, description: Scans terminés pris en compte. }
+                  averageMs: { type: integer, nullable: true, description: Durée moyenne en millisecondes (null tant qu'aucun scan n'est terminé). }
+                  totalMs: { type: integer, description: Somme des durées en millisecondes. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+
   /v1/queue:
     get:
       tags: [Administration]
@@ -390,11 +415,11 @@ webhooks:
       summary: Événement de scan envoyé à l'URL de webhook du client
       description: |
         Envoyé quand un scan est terminé (`scan.finished`) ou définitivement en échec (`scan.failed`,
-        après les 3 relances). Signature : `X-Xiahdeh-Signature: sha256=` + HMAC-SHA256 hexadécimal de
+        après les 3 relances) ; `scan.canceled` n'est envoyé que lorsque l'annulation règle la dernière analyse en attente d'une liste. Signature : `X-Xiahdeh-Signature: sha256=` + HMAC-SHA256 hexadécimal de
         `<X-Xiahdeh-Timestamp>.<corps brut>` avec le secret du client. Rejeter les horodatages trop
         anciens et dédoublonner par `X-Xiahdeh-Event-Id`. Répondre 2xx ; sinon nouvel essai (jusqu'à 7 jours).
       parameters:
-        - { name: X-Xiahdeh-Event, in: header, schema: { enum: [scan.finished, scan.failed] } }
+        - { name: X-Xiahdeh-Event, in: header, schema: { enum: [scan.finished, scan.failed, scan.canceled] } }
         - { name: X-Xiahdeh-Event-Id, in: header, schema: { type: string } }
         - { name: X-Xiahdeh-Timestamp, in: header, description: Secondes Unix., schema: { type: string } }
         - { name: X-Xiahdeh-Signature, in: header, schema: { type: string } }
@@ -404,7 +429,7 @@ webhooks:
             schema:
               type: object
               properties:
-                event: { enum: [scan.finished, scan.failed] }
+                event: { enum: [scan.finished, scan.failed, scan.canceled] }
                 scanId: { $ref: '#/components/schemas/Hex32' }
                 token: { $ref: '#/components/schemas/Hex32' }
                 url: { type: string }
@@ -415,6 +440,8 @@ webhooks:
                 recipients: { type: array, items: { type: string }, description: Destinataires du rapport (scans manuels et planifiés). }
                 owner: { type: [string, 'null'] }
                 scheduleId: { type: [string, 'null'] }
+                batch: { type: [string, 'null'], description: Identifiant de la liste (scans lancés ensemble par `POST /v1/scans/bulk`). }
+                batchOpen: { type: integer, description: Analyses de la liste encore en attente ou en cours ; 0 sur le dernier événement d'une liste. }
                 locale: { enum: [fr, en] }
                 scores: { $ref: '#/components/schemas/Scores' }
                 error: { type: [string, 'null'] }

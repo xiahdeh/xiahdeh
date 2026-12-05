@@ -3,7 +3,7 @@
 @if (count($locales) > 1)
     <nav {{ $attributes->class('locale-switcher') }} aria-label="{{ __('Language') }}">
         @foreach ($locales as $code => $name)
-            <a href="{{ request()->fullUrlWithQuery(['lang' => $code]) }}" lang="{{ $code }}" hreflang="{{ $code }}" @if (app()->getLocale() === $code) aria-current="true" @endif>{{ $name }}</a>
+            <a href="{{ request()->fullUrlWithQuery(['lang' => $code]) }}" lang="{{ $code }}" hreflang="{{ $code }}" @if (app()->getLocale() === $code) aria-current="true" @endif><x-ui::flag :code="$code" />{{ $name }}</a>
         @endforeach
     </nav>
 @endif

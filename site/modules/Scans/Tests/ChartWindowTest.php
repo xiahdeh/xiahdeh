@@ -75,6 +75,30 @@ class ChartWindowTest extends TestCase
         $this->assertSame('1m', ChartWindow::range('forever'));
     }
 
+    public function test_a_custom_period_shows_its_date_fields_even_before_the_dates_are_filled_in_and_says_when_they_are_reversed(): void
+    {
+        $history = $this->history('2026-11-10');
+        $empty = ChartWindow::apply($history, 'custom', 0, '', '', null, $this->now());
+        $this->assertTrue($empty['picking']);
+        $this->assertFalse($empty['custom']);
+        $this->assertFalse($empty['invalid']);
+
+        $reversed = ChartWindow::apply($history, 'custom', 0, '2026-12-01', '2026-11-01', null, $this->now());
+        $this->assertTrue($reversed['picking']);
+        $this->assertTrue($reversed['invalid']);
+
+        $this->assertFalse(ChartWindow::apply($history, '1m', 0, '', '', null, $this->now())['picking']);
+        $this->assertSame(['2026-11-05', '2026-12-05'], ChartWindow::defaultDates($this->now()));
+    }
+
+    public function test_the_arrows_move_a_custom_period_by_its_own_length_and_stop_at_today(): void
+    {
+        $this->assertSame(['2026-10-02', '2026-10-31'], ChartWindow::shiftDates('2026-11-01', '2026-11-30', 1, $this->now()));   // 30 days back
+        $this->assertSame(['2026-11-01', '2026-11-30'], ChartWindow::shiftDates('2026-10-02', '2026-10-31', -1, $this->now()));
+        $this->assertSame(['2026-11-06', '2026-12-05'], ChartWindow::shiftDates('2026-11-01', '2026-11-30', -1, $this->now()));  // never past today
+        $this->assertSame(['x', ''], ChartWindow::shiftDates('x', '', 1, $this->now()));
+    }
+
     public function test_the_page_keeps_the_period_and_the_arrows_stay_inside_the_history(): void
     {
         $owner = UserFactory::new()->create();
@@ -90,6 +114,8 @@ class ChartWindowTest extends TestCase
             ->call('shiftChart', 1)->assertSet('shift', 1)
             ->set('range', '3m')->assertSet('shift', 0)               // a new period starts from today again
             ->set('range', 'forever')->assertSet('range', '1m')
-            ->set('range', 'custom')->set('from', '2026-09-01')->set('to', '2026-09-30')->assertSee('chart-from', false);
+            ->set('range', 'custom')->assertSet('from', '2026-11-05')->assertSet('to', '2026-12-05')->assertSee('chart-from', false)   // starts from the last month
+            ->set('from', '2026-09-01')->set('to', '2026-09-30')
+            ->call('shiftChart', 1)->assertSet('from', '2026-08-02')->assertSet('to', '2026-08-31');
     }
 }

@@ -30,6 +30,7 @@
                     <x-ui::field label="{{ __('E-mail') }}" name="email" type="email" wire:model="email" autocomplete="email" autofocus required />
                     <x-ui::field label="{{ __('Password') }}" name="password" type="password" wire:model="password" autocomplete="current-password" required />
                     <x-ui::switch :label="__('Keep me signed in')" wire:model="remember" />
+                    <x-ui::turnstile />
                     <x-ui::button icon="arrow-right-on-rectangle" type="submit" block target="login">{{ __('Log in') }}</x-ui::button>
                 </form>
 

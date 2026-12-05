@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createOutbox, signPayload } from '../src/outbox.js';
-import { makeStore, silentLog } from './helpers.js';
+import { addScan, makeStore, silentLog } from './helpers.js';
 
 const scanOf = clientId => ({ id: 'a'.repeat(32), token: 'b'.repeat(32), clientId, url: 'https://x.example/', host: 'x.example', kind: 'public', status: 'done', email: 'a@b.fr', locale: 'fr', scores: { quality: 80 }, error: null, finishedAt: 1 });
 
@@ -35,6 +35,26 @@ test('livraison réussie : webhook et secret du client, signature valide, évén
   const body = JSON.parse(init.body);
   assert.equal(body.token, scan.token);
   for (const hidden of ['id', 'clientId']) assert.equal(hidden in body, false, hidden);
+});
+
+test("liste : l'événement porte le lot et le nombre d'analyses encore ouvertes (0 sur la dernière)", async () => {
+  const calls = [];
+  const ctx = setup({ fetchImpl: async (url, init) => { calls.push(JSON.parse(init.body)); return { ok: true }; } });
+  const batch = 'c'.repeat(32);
+  const one = addScan(ctx, 'un.example', 'bulk', { batch });
+  const two = addScan(ctx, 'deux.example', 'bulk', { batch });
+  const finish = id => ctx.db.prepare("UPDATE scans SET status = 'done' WHERE id = ?").run(id);
+
+  finish(one.id);
+  ctx.outbox.enqueue('scan.finished', ctx.store.getById(one.id));
+  finish(two.id);
+  ctx.outbox.enqueue('scan.finished', ctx.store.getById(two.id));
+  await ctx.outbox.deliverDue();
+
+  assert.deepEqual(calls.map(c => [c.batch, c.batchOpen]), [[batch, 1], [batch, 0]]);
+  ctx.outbox.enqueue('scan.finished', ctx.scan);
+  await ctx.outbox.deliverDue();
+  assert.deepEqual([calls[2].batch ?? null, calls[2].batchOpen], [null, 0], 'sans lot, rien à attendre');
 });
 
 test('échec : nouvel essai planifié avec délai croissant, rien n\'est perdu', async () => {

@@ -10,6 +10,7 @@
         @else
             <form method="post" wire:submit="send" class="stack" novalidate>
                 <x-ui::field :label="__('E-mail')" name="email" type="email" wire:model="email" autocomplete="email" autofocus required />
+                <x-ui::turnstile />
                 <x-ui::button icon="paper-airplane" type="submit" block target="send">{{ __('Send the link') }}</x-ui::button>
             </form>
         @endif

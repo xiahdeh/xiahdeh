@@ -5,7 +5,7 @@ namespace Modules\Scans\Http\Livewire;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Modules\Core\Support\Attempts;
-use Modules\Core\Support\Turnstile;
+use Modules\Core\Support\Concerns\ChecksHumanity;
 use Modules\Scans\Domain\Actions\StartScan;
 use Modules\Scans\Domain\Support\EngineException;
 use Modules\Scans\Domain\Support\Recipients;
@@ -19,6 +19,8 @@ use Modules\Scans\Domain\Support\ScanAccess;
 #[Layout('core::layouts.app')]
 class NewScan extends Component
 {
+    use ChecksHumanity;
+
     public string $address = '';
 
     public string $recipients = '';
@@ -27,11 +29,9 @@ class NewScan extends Component
 
     public bool $bulk = false;
 
-    public string $turnstile = '';
-
-    public function toggleBulk(): void
+    public function setBulk(bool $bulk): void
     {
-        $this->bulk = ! $this->bulk;
+        $this->bulk = $bulk;
         $this->resetErrorBag();
     }
 
@@ -45,7 +45,7 @@ class NewScan extends Component
         // A runaway script must not flood the queue (the engine has its own limits too).
         Attempts::limit('scan:'.auth()->id(), 20, 600, 'address');
 
-        $this->validate(['address' => ['required', 'string', 'max:2048'], 'recipients' => ['nullable', 'string', 'max:2000']], [
+        $this->validate(['address' => ['required', 'string', 'max:2048']], [
             'address.required' => __('Enter the address of a website.'),
         ]);
         $normalized = StartScan::normalize($this->address);
@@ -55,20 +55,8 @@ class NewScan extends Component
             return null;
         }
 
-        // Only an administrator chooses who is e-mailed: the site must not become a way to write to strangers.
-        $recipients = [];
-        if (ScanAccess::isAdministrator()) {
-            $parsed = Recipients::parse($this->recipients);
-            if ($parsed['invalid'] !== [] || count($parsed['valid']) > Recipients::MAX) {
-                $this->addError('recipients', $parsed['invalid'] !== []
-                    ? __('These addresses are not valid: :list', ['list' => implode(', ', $parsed['invalid'])])
-                    : __('At most :max recipients.', ['max' => Recipients::MAX]));
-
-                return null;
-            }
-            $recipients = $parsed['valid'];
-        }
-        if (! $this->humanVerified()) {
+        $recipients = $this->recipientList();
+        if ($recipients === null || ! $this->humanVerified()) {
             return null;
         }
 
@@ -77,7 +65,6 @@ class NewScan extends Component
         } catch (EngineException $e) {
             report($e);
             $this->addError('address', $e->userMessage());
-            $this->dispatch('turnstile-reset');
 
             return null;
         }
@@ -89,16 +76,16 @@ class NewScan extends Component
     {
         Attempts::limit('scan-bulk:'.auth()->id(), 5, 600, 'addresses');
         $this->validate(['addresses' => ['required', 'string', 'max:50000']], ['addresses.required' => __('Enter the address of at least one website.')]);
-        if (! $this->humanVerified()) {
+        $recipients = $this->recipientList();
+        if ($recipients === null || ! $this->humanVerified()) {
             return null;
         }
 
         try {
-            $result = $startScan->bulk($this->addresses, self::bulkLimit());
+            $result = $startScan->bulk($this->addresses, self::bulkLimit(), $recipients);
         } catch (EngineException $e) {
             report($e);
             $this->addError('addresses', $e->userMessage());
-            $this->dispatch('turnstile-reset');
 
             return null;
         }
@@ -114,28 +101,34 @@ class NewScan extends Component
         return $this->redirectRoute(ScanAccess::isAdministrator() ? 'scans.all' : 'scans.index', ['statut' => 'active'], navigate: true);
     }
 
+    /**
+     * Who is e-mailed the report, the same for one analysis or a list. Only an administrator chooses: the site must not become a way
+     * to write to strangers. Null (with the error on the field) when the entry is wrong.
+     *
+     * @return list<string>|null
+     */
+    private function recipientList(): ?array
+    {
+        if (! ScanAccess::isAdministrator()) {
+            return [];
+        }
+        $this->validate(['recipients' => ['nullable', 'string', 'max:2000']]);
+        $parsed = Recipients::parse($this->recipients);
+        if ($parsed['invalid'] !== [] || count($parsed['valid']) > Recipients::MAX) {
+            $this->addError('recipients', $parsed['invalid'] !== []
+                ? __('These addresses are not valid: :list', ['list' => implode(', ', $parsed['invalid'])])
+                : __('At most :max recipients.', ['max' => Recipients::MAX]));
+
+            return null;
+        }
+
+        return $parsed['valid'];
+    }
+
     /** How many addresses one list may hold: 10 for a member, no limit of ours for an administrator (the engine caps one request). */
     private static function bulkLimit(): int
     {
         return ScanAccess::isAdministrator() ? StartScan::MAX_BULK_ADMIN : StartScan::MAX_BULK_MEMBER;
-    }
-
-    /** The anti-robot answer is single-use: whatever happens next, the widget starts again. Without keys (development) the check is skipped. */
-    private function humanVerified(): bool
-    {
-        if (! Turnstile::enabled()) {
-            return true;
-        }
-        $token = $this->turnstile;
-        $this->turnstile = '';
-        if (! Turnstile::verify($token, request()->ip())) {
-            $this->addError('turnstile', __('The anti-robot check failed. Reload the page and try again.'));
-            $this->dispatch('turnstile-reset');
-
-            return false;
-        }
-
-        return true;
     }
 
     public function render()
