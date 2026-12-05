@@ -10,6 +10,7 @@ use Illuminate\Support\Facades\Mail;
 use Modules\Accounts\Domain\Models\User;
 use Modules\Core\Support\Locales;
 use Modules\Scans\Domain\Notifications\AnalysisFinished;
+use Modules\Scans\Domain\Support\ActionPlan;
 use Modules\Scans\Domain\Support\Engine;
 use Modules\Scans\Domain\Support\EngineException;
 use Modules\Scans\Domain\Support\ReportPdf;
@@ -173,6 +174,7 @@ class EngineWebhookController extends Controller
             previous: is_array($previous) ? ($previous['scores'] ?? null) : null,
             history: $history,
             meta: implode(' · ', array_column(ScanTags::for($data['scan'], false), 'text')),
+            plan: ActionPlan::for($scores, $data['report'] ?? [], $this->localeOf($payload), null),   // a follow-up lists every unmet rule
         ));
     }
 
@@ -225,16 +227,20 @@ class EngineWebhookController extends Controller
         $token = is_string($payload['token'] ?? null) ? $payload['token'] : '';
         $failed = $payload['event'] === 'scan.failed';
         $locale = $this->localeOf($payload);
+        $scores = is_array($payload['scores'] ?? null) ? $payload['scores'] : [];
 
-        // The summary and the first actions come from the report, and the PDF is printed from it; without them the e-mail
+        // The action plan comes from the report, and the PDF is printed from it; without them the e-mail
         // still carries the scores and the link (the PDF is skipped when the engine is busy printing or short of memory).
         $report = [];
+        $history = [];
         $pdf = null;
         $meta = null;
         if (! $failed) {
             try {
                 $data = app(Engine::class)->publicScan($token);
                 $report = $data['report'] ?? [];
+                $history = array_values(array_filter($data['history'], fn ($point) => isset($point['finishedAt'])));
+                $scores = is_array($data['scan']['scores'] ?? null) ? $data['scan']['scores'] : $scores;   // the scan carries every sub-pillar, the event not necessarily
                 if (is_array($data['scan'] ?? null)) {
                     $meta = implode(' · ', array_column(ScanTags::for($data['scan'], false, null, is_string($report['engineVersion'] ?? null) ? $report['engineVersion'] : null), 'text'));
                 }
@@ -250,9 +256,9 @@ class EngineWebhookController extends Controller
             host: is_string($payload['host'] ?? null) ? $payload['host'] : '',
             link: $failed ? route('visitor.form') : route('visitor.show', ['token' => $token]),
             failed: $failed,
-            scores: is_array($payload['scores'] ?? null) ? $payload['scores'] : [],
-            summary: $report['analysis']['summary'] ?? null,
-            actions: $report['analysis']['actions'] ?? [],
+            scores: $scores,
+            plan: $failed || $report === [] ? null : ActionPlan::for($scores, $report, $locale),
+            history: $history,
             pdf: $pdf,
             meta: $meta,
         ));

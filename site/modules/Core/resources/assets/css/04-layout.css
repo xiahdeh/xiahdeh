@@ -67,7 +67,8 @@
 .page {
     max-width: var(--page-max);
     margin: 0 auto;
-    padding: var(--spacer-3) var(--spacer-2) var(--spacer-5);
+    --pad-x: var(--spacer-2);   /* side padding of the page; full-width bands (analysis banner) cancel it */
+    padding: var(--spacer-3) var(--pad-x) var(--spacer-5);
     display: grid;
     gap: var(--spacer-1-50);
     grid-template-columns: minmax(0, 1fr);
@@ -100,12 +101,13 @@
     .mainnav a { padding: var(--spacer-0-75) var(--spacer-1); }
     /* the same margin from the screen edge everywhere: header, page, menu */
     .topbar__inner { padding-inline: var(--edge); }
-    .page { padding-inline: var(--edge); }
+    .page { --pad-x: var(--edge); padding-inline: var(--pad-x); }
     /* the same logo in the header and in the full-screen menu */
     .topbar .brand img, .sidenav .brand img { height: 4.4rem; width: auto; max-width: 100%; object-fit: contain; }
 }
 
-@media (max-width: 767px) {
+/* Phones and tablets (under 992px, where the side menu gives way to the burger): the page is a column the size of the screen, with the quick-navigation bar at the bottom. */
+@media (max-width: 991px) {
     /* the header and the bottom bar are the same height */
     :root { --topbar-height: 6rem; --tabbar-height: 6rem; }
     .topbar__inner { padding: 0 var(--spacer-1-50); gap: var(--spacer-1-50); }
@@ -114,13 +116,14 @@
        padded the bar with ~44px of empty white below its icons. The page never draws under that system bar, so there is no inset to keep. */
     :root { --safe-bottom: 0px; }
     .topbar__actions .btn--create { display: none; }
-    /* The phone layout is a column the height of the screen: header, the page (the only thing that scrolls), bottom bar. The bar is
-       the last row of that column, not a `fixed` box: the browser's address bar sliding in and out of view resizes the viewport,
-       and a fixed bar follows it with a jump; here the document never scrolls, so the address bar never moves at all. */
-    html:has(body.has-sidenav) { height: 100%; overflow: hidden; scroll-padding-top: 0; }
-    body.has-sidenav { display: flex; flex-direction: column; height: 100vh; height: 100dvh; min-height: 0; overflow: hidden; padding-left: 0; }
+    /* The phone layout is a column the size of the screen: header, the page (the only thing that scrolls), bottom bar. The bar is
+       the last row of that column. The body is pinned to the viewport (`fixed` + `inset: 0`) instead of sized with vh/dvh units:
+       Firefox for Android computes those units differently from the visible area, so the document used to scroll sideways and
+       down and pushed the bottom bar off screen. Pinned, the document cannot scroll at all and the address bar never moves. */
+    html:has(body.has-sidenav) { height: 100%; overflow: hidden; overscroll-behavior: none; scroll-padding-top: 0; }
+    body.has-sidenav { position: fixed; inset: 0; display: flex; flex-direction: column; min-height: 0; overflow: hidden; padding-left: 0; }
     body.has-sidenav .topbar { position: static; flex: none; }
-    body.has-sidenav .page { flex: 1 1 auto; min-height: 0; width: 100%; overflow-y: auto; overscroll-behavior: contain; align-content: start; scroll-padding-top: var(--spacer-2); padding: var(--spacer-2) var(--spacer-1-50) var(--spacer-3); }
+    body.has-sidenav .page { flex: 1 1 auto; min-height: 0; width: 100%; max-width: 100%; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; align-content: start; scroll-padding-top: var(--spacer-2); padding: var(--spacer-2) var(--spacer-1-50) var(--spacer-3); }
     .tabbar {
         flex: none;
         z-index: 55;
@@ -288,13 +291,12 @@ html[data-sidenav="collapsed"] .sidenav__legal { display: none; }
     .topbar__inner { padding: 0 var(--edge); gap: var(--spacer-1-50); }
     .topbar__inner .brand { min-width: 0; flex: 0 1 auto; }
     .topbar__actions { gap: var(--spacer-1-50); }
-    .topbar .icon-btn, .sidenav .sidenav__close { width: 4rem; height: 4rem; }
     .topbar .brand img, .sidenav .brand img { height: 4rem; }
     .tabbar a { min-width: 0; font-size: 1rem; letter-spacing: -0.01em; }
     /* A long label wraps instead of pushing the page wider than the screen */
     .btn { white-space: normal; text-align: center; line-height: 1.25; padding-top: 0.8rem; padding-bottom: 0.8rem; max-width: 100%; }
 }
-@media (max-width: 767px) {
+@media (max-width: 991px) {
     .topbar .notif-panel { bottom: calc(var(--tabbar-height) + var(--safe-bottom)); }
     /* unread counter on the Messages icon of the tab bar */
     .tabbar a .navbadge-slot { position: absolute; top: 0.6rem; left: calc(50% + 0.6rem); margin: 0; }

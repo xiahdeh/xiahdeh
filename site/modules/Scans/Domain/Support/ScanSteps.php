@@ -3,7 +3,7 @@
 namespace Modules\Scans\Domain\Support;
 
 /**
- * The steps shown while an analysis runs: five readable stages instead of the engine's nine tools. A pillar's stage is over when
+ * The steps shown while an analysis runs: five readable stages instead of the engine's eight tools. A pillar's stage is over when
  * every tool that feeds it has finished; a tool that feeds two pillars (the page code, read by the eco-design and the quality rules)
  * counts for both. The engine's own step states stay the source: this only groups them for the person watching.
  */
@@ -22,8 +22,7 @@ final class ScanSteps
      */
     public static function stages(array $states, ?string $status): array
     {
-        $tools = array_diff_key($states, ['analysis' => true]);
-        $started = $status === 'done' || array_filter($tools, fn ($state) => $state !== 'pending') !== [] || ($states['analysis'] ?? 'pending') !== 'pending';
+        $started = $status === 'done' || array_filter($states, fn ($state) => $state !== 'pending') !== [];
 
         $stages = [['id' => 'init', 'label' => __('Initialization'), 'state' => $started ? 'done' : ($status === 'running' ? 'running' : 'pending')]];
         foreach ([
@@ -33,7 +32,9 @@ final class ScanSteps
         ] as $pillar => $label) {
             $stages[] = ['id' => $pillar, 'label' => $label, 'state' => self::group(array_map(fn (string $tool) => $states[$tool] ?? 'pending', self::PILLARS[$pillar]))];
         }
-        $stages[] = ['id' => 'report', 'label' => __('Preparing the report'), 'state' => $status === 'done' ? 'done' : ($states['analysis'] ?? 'pending')];
+        // The report is put together once every pillar is over.
+        $pillarsOver = array_filter($stages, fn (array $stage) => $stage['id'] !== 'init' && in_array($stage['state'], ['done', 'error'], true));
+        $stages[] = ['id' => 'report', 'label' => __('Preparing the report'), 'state' => $status === 'done' ? 'done' : (count($pillarsOver) === 3 ? 'running' : 'pending')];
 
         return $stages;
     }

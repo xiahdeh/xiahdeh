@@ -82,16 +82,8 @@
 .icon-btn--star:is(:hover, :focus-visible, :active):not([disabled]) .icon { fill: currentColor; }
 /* Switched on: solid background, white icon. */
 .icon-btn--star.is-active, .icon-btn--star.is-active:is(:hover, :focus-visible, :active):not([disabled]) { background: var(--yellow-color); border-color: var(--yellow-color); color: var(--white-color); }
-.icon-btn--sm { width: 3.6rem; height: 3.6rem; }
-/* Fingers: comfortable targets (44px and more) on touch screens */
-@media (pointer: coarse) { .icon-btn--sm { width: 4.4rem; height: 4.4rem; } }
-/* Ovals and circles side by side have the same height: a group with a small button gets small round buttons, a group with a
-   regular button gets regular round ones (4.4rem, or 3.6rem for the small ones). */
-:has(> .btn--sm) > .icon-btn:not(.icon-btn--sm) { width: 3.6rem; height: 3.6rem; }
-:has(> .btn:not(.btn--sm)) > .icon-btn--sm { width: 4.4rem; height: 4.4rem; }
 /* Next to a text field, buttons are regular size too (a field is 4.4rem tall). */
 :has(> :is(.input, .select, .input-group)) > :is(.btn, .btn--sm) { min-height: 4.4rem; }
-:has(> :is(.input, .select, .input-group)) > :is(.icon-btn, .icon-btn--sm) { width: 4.4rem; height: 4.4rem; }
 /* Windows high contrast / forced colours: keep boundaries and the focus ring visible */
 @media (forced-colors: active) { .icon-btn, .btn, .card, .chip { border: 1px solid CanvasText; } :focus-visible { outline: 2px solid Highlight; } }
 
@@ -166,13 +158,14 @@
     box-shadow: 0 0 0 3px var(--primary-tint);
 }
 .input[aria-invalid="true"], .select[aria-invalid="true"], .textarea[aria-invalid="true"] { border-color: var(--red-color); }
-.input-group { position: relative; }
-.input-group .icon { position: absolute; left: var(--spacer-1-25); top: 50%; translate: 0 -50%; color: var(--gray-text); width: 1.8rem; height: 1.8rem; pointer-events: none; }
-.input-group .input { padding-left: 4.4rem; }
+/* An icon inside a field: the same space between the icon and the edge as between the icon and the text (and as the side padding of a field). */
+.input-group { --icon-size: 1.8rem; position: relative; }
+.input-group .icon { position: absolute; left: var(--spacer-1-50); top: 50%; translate: 0 -50%; color: var(--gray-text); width: var(--icon-size); height: var(--icon-size); pointer-events: none; }
+.input-group .input { padding-left: calc(2 * var(--spacer-1-50) + var(--icon-size)); }
 /* A control with something after it: the eye button of a password */
 .input-affix { position: relative; }
-.input-affix .input { padding-right: 5rem; }
-.input-affix__toggle { position: absolute; right: var(--spacer-0-50); top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 3.6rem; height: 3.6rem; padding: 0; border: 0; border-radius: var(--border-radius-full); background: transparent; color: var(--gray-text); cursor: pointer; }
+.input-affix .input { padding-right: calc(2 * var(--spacer-1-50) + 2rem); }
+.input-affix__toggle { position: absolute; right: calc(var(--spacer-1-50) - 0.8rem); top: 50%; translate: 0 -50%; display: grid; place-items: center; width: 3.6rem; height: 3.6rem; padding: 0; border: 0; border-radius: var(--border-radius-full); background: transparent; color: var(--gray-text); cursor: pointer; }
 .input-affix__toggle:hover, .input-affix__toggle:focus-visible { background: var(--tertiary-color); color: var(--black-color); }
 .input-affix__toggle .icon { width: 2rem; height: 2rem; }
 /* A field of chips (x-ui::tags-input): looks like a text field, the chips and the typing area share its box */
@@ -291,9 +284,23 @@
 .rows__value { color: var(--gray-text); text-align: right; }
 
 /* ---------- Segmented tabs ---------- */
+/* A toggle that is on: its icon crossed out, in the brand colour (client view). */
+.icon-btn--slashed { position: relative; border-color: var(--primary-color); background: var(--primary-tint); }
+.icon-btn--slashed::after { content: ""; position: absolute; left: 50%; top: 50%; width: 2.8rem; height: 0.2rem; border-radius: 0.2rem; background: currentColor; box-shadow: 0 0 0 0.2rem var(--primary-tint); transform: translate(-50%, -50%) rotate(-45deg); pointer-events: none; }
 .segmented { display: inline-flex; gap: var(--spacer-0-25); padding: var(--spacer-0-50); background: var(--white-color-alt); border-radius: var(--border-radius-full); max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .segmented::-webkit-scrollbar { display: none; }
 .segmented a, .segmented button { display: inline-flex; align-items: center; gap: var(--spacer-0-75); padding: var(--spacer-0-75) var(--spacer-2); border: 0; background: transparent; border-radius: var(--border-radius-full); font-weight: 500; color: var(--black-color); white-space: nowrap; text-decoration: none; }
+/* Tabs that share the width: equal columns while the labels fit, never a line break (a label that does not fit scrolls the bar sideways). */
+.segmented--equal { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(max-content, 1fr); width: 100%; }
+.segmented--equal a, .segmented--equal button { justify-content: center; padding-inline: var(--spacer-1); }
+@media (max-width: 478px) {
+    .segmented--equal a, .segmented--equal button { padding-inline: var(--spacer-0-50); gap: var(--spacer-0-50); font-size: 1.3rem; }
+}
+@media (max-width: 360px) {
+    .segmented--equal { padding-inline: var(--spacer-0-25); gap: 0; }
+    .segmented--equal:has(> :nth-child(4)) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); border-radius: 2.4rem; }   /* four tabs on two rows rather than a bar that scrolls */
+    .segmented--equal a, .segmented--equal button { padding-inline: 0.3rem; font-size: 1.2rem; }
+}
 .segmented .is-active { background: var(--white-color); color: var(--primary-color); font-weight: 700; box-shadow: var(--shadow-1); }
 
 /* ---------- Alerts, empty states, skeletons ---------- */
@@ -403,6 +410,8 @@ html[data-navigating] .page > .nav-skeleton--wire { display: block; bottom: auto
     .card { padding: var(--spacer-2); border-radius: var(--radius); }
     .form-grid { grid-template-columns: 1fr; }
     .form-grid .span-2 { grid-column: auto; }
+}
+@media (max-width: 991px) {
     .toasts { left: var(--spacer-1); right: var(--spacer-1); bottom: calc(var(--tabbar-height) + var(--spacer-1)); width: auto; }
 }
 
@@ -429,6 +438,7 @@ html[data-navigating] .page > .nav-skeleton--wire { display: block; bottom: auto
 .drawer__panel { position: relative; display: flex; flex-direction: column; width: min(44rem, 100%); height: 100%; background: var(--white-color); box-shadow: var(--shadow-2); animation: drawer-in 0.24s ease-out; }
 .drawer__head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacer-1); padding: var(--spacer-1-50) var(--spacer-2); border-bottom: 1px solid var(--line-color); }
 .drawer__title { font-size: 2.2rem; }
+.drawer__head .icon-btn { flex: none; }
 .drawer__body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: var(--spacer-2); display: grid; gap: var(--spacer-2); align-content: start; }
 .drawer__foot { display: flex; justify-content: space-between; gap: var(--spacer-1-50); padding: var(--spacer-1-50) var(--spacer-2) calc(var(--spacer-1-50) + var(--safe-bottom)); border-top: 1px solid var(--line-color); background: var(--white-color); }
 @keyframes drawer-in { from { transform: translateX(100%); } to { transform: none; } }

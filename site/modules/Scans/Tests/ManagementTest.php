@@ -239,7 +239,7 @@ class ManagementTest extends TestCase
             'engine.test/v1/scans/'.self::C => Http::response(['scan' => $this->scan(self::C, 'someone-else'), 'report' => null]),
         ]);
 
-        $this->actingAs($me)->get(route('scans.compare', ['ids' => self::A.','.self::B]))->assertOk()->assertSee('second.example')->assertSee('▲ 15', false);
+        $this->actingAs($me)->get(route('scans.compare', ['ids' => self::A.','.self::B]))->assertOk()->assertSee('second.example')->assertSee('+15', false);
         $this->actingAs($me)->get(route('scans.compare', ['ids' => self::A]))->assertNotFound();
         $this->actingAs($me)->get(route('scans.compare', ['ids' => self::A.','.self::C]))->assertNotFound();
         $this->actingAs($me)->get(route('scans.compare', ['ids' => implode(',', [self::A, self::B, self::C, str_repeat('b', 32)])]))->assertNotFound();
@@ -504,7 +504,7 @@ boss@example.com')->call('submit')->assertHasNoErrors();
         Mail::assertSent(ScheduleReportMail::class, fn (ScheduleReportMail $mail) => $mail->hasTo('pierre@dupont.fr') && $mail->hasTo('marie@dupont.fr'));
     }
 
-    public function test_the_follow_up_shows_where_the_site_stands_how_it_moved_and_every_analysis_in_a_chart_but_no_rule_by_rule_detail(): void
+    public function test_the_follow_up_shows_where_the_site_stands_how_it_moved_and_every_analysis_in_a_chart(): void
     {
         $mail = new ScheduleReportMail(
             host: 'example.com', link: 'https://app.test/rapport/x', scores: $this->scan(self::A, null)['scores'],
@@ -515,19 +515,19 @@ boss@example.com')->call('submit')->assertHasNoErrors();
 
         $html = $mail->render();
 
-        $this->assertSame('Follow-up of example.com: 82/100 (+12)', $mail->envelope()->subject);
+        $this->assertSame('Follow-up of example.com: 82% (+12)', $mail->envelope()->subject);
         $this->assertStringContainsString('Overall quality', $html);
         $this->assertStringContainsString('▲ +12', $html);                    // quality 70 -> 82
         $this->assertStringContainsString('▲ +21', $html);                    // performance 70 -> 91
         $this->assertStringContainsString('▼ −28', $html);                    // security 68 -> 40
-        $this->assertStringContainsString('Progress over time', $html);
-        $this->assertSame(3, substr_count($html, 'bgcolor='), 'one bar per analysis');
-        $this->assertStringContainsString('What changed', $html);
+        $this->assertStringContainsString('Analysis history', $html);
+        $this->assertStringContainsString('cid:history@xiahdeh', $html);      // the chart of the page, as a picture inside the message
+        $this->assertStringNotContainsString('What changed', $html);          // the moves are in the list of the details
         $this->assertStringContainsString('Accessibility', $html);            // a sub-pillar that moved (70 -> 65)
         $this->assertStringContainsString('See the full report', $html);
         $this->assertStringNotContainsString('Your first actions', $html);    // the one-shot report's text is not repeated
         $this->assertStringNotContainsString('Need help to improve', $html);
-        $this->assertStringContainsString('Quality 82/100, +12 since the previous analysis.', $html);   // the preview text
+        $this->assertStringContainsString('Quality 82%, +12 since the previous analysis.', $html);   // the preview text
     }
 
     public function test_the_first_follow_up_of_an_address_says_so_and_has_no_comparison(): void
@@ -538,9 +538,8 @@ boss@example.com')->call('submit')->assertHasNoErrors();
         $html = $mail->render();
 
         $this->assertStringContainsString('First analysis of this address', $html);
-        $this->assertStringNotContainsString('What changed', $html);
-        $this->assertStringNotContainsString('bgcolor=', $html);
-        $this->assertSame('Follow-up of example.com: 82/100', $mail->envelope()->subject);
+        $this->assertStringNotContainsString('cid:history@xiahdeh', $html);   // a single analysis draws no history
+        $this->assertSame('Follow-up of example.com: 82%', $mail->envelope()->subject);
     }
 
     public function test_a_follow_up_is_not_sent_without_its_comparison_the_engine_retries_later(): void
@@ -667,7 +666,7 @@ boss@example.com')->call('submit')->assertHasNoErrors();
         $mail = Mail::sent(BatchReportMail::class)->first();
         $html = $mail->render();
         $text = view($mail->content()->text, $mail->content()->with)->render();
-        foreach (['a.example', 'b.example', 'd.example', '82/100'] as $needle) {
+        foreach (['a.example', 'b.example', 'd.example', '82%'] as $needle) {
             $this->assertStringContainsString($needle, $html);
             $this->assertStringContainsString($needle, $text);
         }

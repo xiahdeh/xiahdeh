@@ -8,8 +8,8 @@
         <div class="row row--between notif-panel__head">
             <strong>{{ __('Notifications') }}</strong>
             <div class="row">
-                @if ($unread)<button type="button" class="btn btn--ghost btn--sm" wire:click="markAllRead">{{ __('Mark all as read') }}</button>
-                @elseif ($items->isNotEmpty())<button type="button" class="btn btn--ghost btn--sm" wire:click="markAllUnread">{{ __('Mark all as unread') }}</button>@endif
+                @if ($unread)<x-ui::icon-button square variant="primary" icon="envelope-open" :label="__('Mark all as read')" wire:click="markAllRead" />
+                @elseif ($items->isNotEmpty())<x-ui::icon-button square icon="envelope" :label="__('Mark all as unread')" wire:click="markAllUnread" />@endif
             </div>
         </div>
 

@@ -7,7 +7,7 @@
     <div class="drawer__panel" x-trap.noscroll="open">
         <header class="drawer__head">
             <h2 class="drawer__title" id="drawer-{{ $name }}">{{ $title }}</h2>
-            <button type="button" class="icon-btn icon-btn--sm" x-on:click="close" aria-label="{{ __('Close') }}"><x-ui::icon name="x-mark" /></button>
+            <button type="button" class="icon-btn icon-btn--square" x-on:click="close" aria-label="{{ __('Close') }}"><x-ui::icon name="x-mark" /></button>
         </header>
         <div class="drawer__body">{{ $slot }}</div>
         @isset($footer)<footer class="drawer__foot">{{ $footer }}</footer>@endisset

@@ -1,9 +1,9 @@
-{{-- A ring cut in up to four parts (respected / failed / to improve / not evaluated), the size of a grade hexagon, with the number of rules in its centre. Read by screen readers as one sentence. --}}
+{{-- A ring cut in up to four parts (respected / failed / to improve / not evaluated; the last three are the "not respected" and "not evaluated" of the counts), the size of a grade hexagon, with the number of rules in its centre. Read by screen readers as one sentence. --}}
 @props(['passed' => 0, 'failed' => 0, 'average' => 0, 'neutral' => 0])
 @php
     $total = $passed + $failed + $average + $neutral;
     $offset = 0;
-    $summary = __(':passed respected, :failed failed, :average to improve, :neutral not evaluated, out of :total rules', ['passed' => $passed, 'failed' => $failed, 'average' => $average, 'neutral' => $neutral, 'total' => $total]);
+    $summary = __(':passed respected, :failed not respected, :neutral not evaluated, out of :total rules', ['passed' => $passed, 'failed' => $failed + $average, 'neutral' => $neutral, 'total' => $total]);
 @endphp
 <svg {{ $attributes->class('scans__ring') }} viewBox="2.6 2.6 36.8 36.8" role="img" aria-label="{{ $summary }}">
     <circle class="scans__ring-bg" cx="21" cy="21" r="15.9155" fill="none" />

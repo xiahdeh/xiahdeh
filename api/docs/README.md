@@ -94,8 +94,8 @@ Identifiants : `id` (interne, à ne jamais exposer aux visiteurs) et `token` (li
 Étapes (`steps`) : `security_headers`, `psi_mobile`, `psi_desktop` (obligatoires : un échec relance le scan), puis les étapes
 facultatives : `browser` (EcoIndex + axe-core dans un Chromium du serveur), `page` (code HTML, sondes du serveur, validateur W3C,
 hébergement vert), `greenit` et `opquast` (règles évaluées à partir des étapes précédentes) ; `gemini` lit la page avec une IA pour les
-règles Opquast que ni le HTML ni les sondes ne tranchent (sans clé `GEMINI_API_KEY`, l'étape se termine sans rien juger) ; `analysis`, toujours la
-dernière, rédige le résumé et les actions prioritaires (`analysis` dans le rapport, dans la langue du scan). Une étape facultative en échec
+règles Opquast que ni le HTML ni les sondes ne tranchent (sans clé `GEMINI_API_KEY`, l'étape se termine sans rien juger). Le résumé et le plan
+d'action ne viennent plus du moteur (plus d'étape `analysis` depuis 2026.12.05.25) : le site les écrit d'après les notes. Une étape facultative en échec
 n'arrête pas le scan : le rapport porte `errors.<étape>` et les outils qui en dépendent sont réduits ou absents.
 Le rapport (`tools`) contient `pagespeedinsights`, `securityheaders`, `ecoindex`, `axe`, `greenit` et `opquast`.
 

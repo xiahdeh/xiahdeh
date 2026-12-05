@@ -484,7 +484,7 @@ components:
       type: object
       description: État de chaque étape d'audit.
       additionalProperties: { enum: [pending, running, done, error] }
-      examples: [{ security_headers: done, psi_mobile: running, psi_desktop: pending, browser: pending, page: pending, greenit: pending, gemini: pending, opquast: pending, analysis: pending }]
+      examples: [{ security_headers: done, psi_mobile: running, psi_desktop: pending, browser: pending, page: pending, greenit: pending, gemini: pending, opquast: pending }]
     Scores:
       type: object
       description: Scores de 0 à 100 (`null` tant que le scan n'est pas terminé).
@@ -579,7 +579,6 @@ components:
         durationMs: { type: integer }
         engineVersion: { type: string }
         scores: { $ref: '#/components/schemas/Scores' }
-        analysis: { $ref: '#/components/schemas/Analysis' }
         tools:
           type: object
           description: Résultat de chaque outil. Un outil qui n'a pas pu tourner est absent (voir `errors`).
@@ -595,26 +594,6 @@ components:
           type: object
           description: Étapes facultatives en échec (identifiant d'étape → message technique). Absent quand tout s'est bien passé.
           additionalProperties: { type: string }
-    Analysis:
-      type: object
-      description: |
-        Analyse rédigée par l'IA (Gemini) à partir des mesures du scan, dans la langue du scan : un résumé en langage courant et trois à cinq
-        actions classées par priorité. Absente si l'IA n'est pas configurée ou a échoué (`errors.analysis`). Texte généré : à échapper à
-        l'affichage et à présenter comme une aide, pas comme une certitude.
-      properties:
-        locale: { enum: [fr, en] }
-        model: { type: string }
-        summary: { type: string, maxLength: 600 }
-        actions:
-          type: array
-          maxItems: 5
-          items:
-            type: object
-            properties:
-              title: { type: string, maxLength: 80 }
-              why: { type: string, maxLength: 200 }
-              pillar: { enum: [accessibility, sobriety, efficiency, visibility, stability, conformity, null] }
-              effort: { enum: [low, medium, high, null] }
     RuleTool:
       type: object
       description: |
@@ -659,19 +638,19 @@ components:
             incomplete: { type: integer, description: Règles à vérifier à la main (ignorées du score). }
         rules:
           type: array
-          description: Règles en échec d'abord (triées par gravité), puis règles réussies.
+          description: Règles en échec d'abord (triées par gravité), puis règles réussies, puis règles à vérifier à la main (`status: incomplete`, ignorées du score).
           items:
             type: object
             properties:
               id: { type: string }
               title: { type: string }
               url: { type: string }
-              status: { enum: [failed, passed] }
-              impact: { enum: [critical, serious, moderate, minor, null], description: Seulement pour les règles en échec. }
+              status: { enum: [failed, passed, incomplete] }
+              impact: { enum: [critical, serious, moderate, minor, null], description: Pour les règles en échec ou à vérifier. }
               count: { type: integer, description: Éléments concernés. }
               items:
                 type: array
-                description: 10 éléments au plus (règles en échec seulement).
+                description: 10 éléments au plus (règles en échec ou à vérifier).
                 items:
                   type: object
                   properties:

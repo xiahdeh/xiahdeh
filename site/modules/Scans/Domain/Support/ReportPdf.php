@@ -9,7 +9,7 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
 use Throwable;
 
 /**
- * The PDF of the simple report. The site writes the report as one self-contained HTML document (styles, DM Sans and the
+ * The PDF of the analysis. The site writes the report as one self-contained HTML document (styles, DM Sans and the
  * logo embedded) and the engine's browser prints it: the PDF is the same report as the page and the e-mail, in the
  * same words. Making one takes a few seconds of the engine's browser, so a finished PDF is kept for a few minutes.
  * When the engine is busy there is simply no PDF: the callers fall back to the link.

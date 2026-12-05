@@ -11,44 +11,30 @@ use Modules\Scans\Domain\Actions\ManageScans;
 use Modules\Scans\Domain\Support\ChartWindow;
 use Modules\Scans\Domain\Support\Engine;
 use Modules\Scans\Domain\Support\EngineException;
-use Modules\Scans\Domain\Support\ReportData;
 use Modules\Scans\Domain\Support\ReportPdf;
 use Modules\Scans\Domain\Support\ScanAccess;
 use Modules\Scans\Domain\Support\ScanTags;
+use Modules\Scans\Http\Livewire\Concerns\ExploresReport;
 use Modules\Scans\Http\Livewire\Concerns\OpensRules;
 
 /**
- * One scan: live progress while it runs (and a way to stop it), then its report. Everybody sees the simple report (the one
- * sent to prospects); administrators can switch to the full report: sub-pillar by sub-pillar, tool by tool, every rule
- * with its explanation in a side panel. The page polls only while the scan is not finished.
+ * One scan: live progress while it runs (and a way to stop it), then its report: the scores, the progress over time, the analysis
+ * and action plan, then the sub-pillars (each opens full screen: its tools and rules, the explanation of a rule in a side panel).
+ * A member sees at most SIMPLE_LIMIT rules per list and the invitation to book a call, as a prospect does; an administrator sees every
+ * rule, and can look at the page as a client sees it (`clientView`) to present it. The page polls only while the scan is not finished.
  */
 #[Layout('core::layouts.app')]
 class ScanShow extends Component
 {
+    use ExploresReport;
     use OpensRules;
-
-    /** How many rules of each tool the simple report lists. */
-    public const SIMPLE_LIMIT = 5;
-
-    public const FILTERS = ['failed', 'passed', 'all'];
 
     #[Locked]
     public string $id = '';
 
-    #[Url(as: 'vue', except: 'simple')]
-    public string $view = 'simple';
-
-    #[Url(as: 'section', except: '')]
-    public string $section = '';
-
-    #[Url(as: 'outil', except: '')]
-    public string $tool = '';
-
-    #[Url(as: 'appareil', except: 'mobile')]
-    public string $device = 'mobile';
-
-    #[Url(as: 'filtre', except: 'failed')]
-    public string $filter = 'failed';
+    /** An administrator looking at the page as a client does (limited lists and the banner). Ignored for anybody else. */
+    #[Url(as: 'client', except: false)]
+    public bool $clientView = false;
 
     /** The period of the progress chart (see ChartWindow), how many periods back, and the two dates of a custom period. */
     #[Url(as: 'periode', except: ChartWindow::DEFAULT)]
@@ -71,14 +57,11 @@ class ScanShow extends Component
         $this->normalize();
     }
 
-    /** Whatever the address says, a value outside the known ones falls back to the default; the full report is for administrators. */
+    /** Whatever the address says, a value outside the known ones falls back to the default; the client view is for administrators. */
     private function normalize(): void
     {
-        $this->view = $this->view === 'complete' && ScanAccess::isAdministrator() ? 'complete' : 'simple';
-        $this->section = in_array($this->section, ReportData::SUB_PILLARS, true) ? $this->section : '';
-        $this->tool = in_array($this->tool, ReportData::TOOL_ORDER, true) ? $this->tool : '';
-        $this->device = $this->device === 'desktop' ? 'desktop' : 'mobile';
-        $this->filter = in_array($this->filter, self::FILTERS, true) ? $this->filter : 'failed';
+        $this->clientView = $this->clientView && ScanAccess::isAdministrator();
+        $this->normalizeExplorer();
         $this->range = ChartWindow::range($this->range);
         $this->shift = max(0, min($this->shift, 520));
         if ($this->range === ChartWindow::CUSTOM && $this->from === '' && $this->to === '') {
@@ -103,38 +86,10 @@ class ScanShow extends Component
         $this->normalize();
     }
 
-    public function setView(string $view): void
+    public function toggleClientView(): void
     {
-        $this->view = $view;
+        $this->clientView = ! $this->clientView;
         $this->rule = '';
-        $this->normalize();
-    }
-
-    public function setSection(string $section): void
-    {
-        $this->section = $section;
-        $this->tool = '';
-        $this->rule = '';
-        $this->normalize();
-    }
-
-    public function setTool(string $tool): void
-    {
-        $this->tool = $tool;
-        $this->rule = '';
-        $this->normalize();
-    }
-
-    public function setDevice(string $device): void
-    {
-        $this->device = $device;
-        $this->rule = '';
-        $this->normalize();
-    }
-
-    public function setFilter(string $filter): void
-    {
-        $this->filter = $filter;
         $this->normalize();
     }
 
@@ -233,35 +188,24 @@ class ScanShow extends Component
         $scan = $data['scan'];
         $report = $data['report'] ?? [];
         $locale = app()->getLocale();
-        $complete = $this->view === 'complete';
+        $isAdmin = ScanAccess::isAdministrator();
 
-        $tools = [];
-        $selected = null;
-        if ($report !== []) {
-            if ($complete && $this->section !== '') {
-                $tools = array_values(array_filter(array_map(fn (string $t) => ReportData::tool($report, $t, $this->section, $locale, $this->device), ReportData::toolsOf($this->section))));
-                $selected = collect($tools)->firstWhere('key', $this->tool) ?? ($tools[0] ?? null);
-            } elseif (! $complete) {
-                $tools = array_values(array_filter(array_map(fn (string $t) => ReportData::tool($report, $t, null, $locale, 'mobile'), ReportData::TOOL_ORDER)));
-            }
-        }
-
-        // The simple report lists the first rules of each tool; the full one every rule of the tool being looked at.
-        $shownKeys = $complete ? null : collect($tools)->flatMap(fn (array $t) => array_column(array_slice(array_values(array_filter($t['rules'], fn (array $r) => $r['status'] !== 'passed')), 0, self::SIMPLE_LIMIT), 'key'))->all();
+        $limit = $isAdmin && ! $this->clientView ? null : self::SIMPLE_LIMIT;
+        ['tools' => $tools, 'selected' => $selected, 'shownKeys' => $shownKeys] = $this->explore($report, $locale, $limit);
 
         return view('scans::livewire.scan-show', [
             'scan' => $scan,
             'report' => $report,
             'history' => $data['history'],
             'chart' => ChartWindow::apply($data['history'], $this->range, $this->shift, $this->from, $this->to, $scan['id'] ?? null),
-            'tags' => ScanTags::for($scan, true, $this->ownerName($scan), is_string($report['engineVersion'] ?? null) ? $report['engineVersion'] : null),
+            'tags' => ScanTags::for($scan, true, $this->ownerName($scan), is_string($report['engineVersion'] ?? null) ? $report['engineVersion'] : null, isset($scan['scores']['quality']) ? (int) $scan['scores']['quality'] : null),
             'unavailable' => $data['unavailable'],
             'running' => in_array($scan['status'] ?? null, ['queued', 'running'], true),
             'tools' => $tools,
             'selected' => $selected,
             'detail' => $report === [] ? null : $this->openedRule($report, $shownKeys, $locale),
-            'isAdmin' => ScanAccess::isAdministrator(),
-            'complete' => $complete,
+            'isAdmin' => $isAdmin,
+            'limit' => $limit,
         ])->title($scan['host'] ?? __('Scan'));
     }
 }

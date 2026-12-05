@@ -34,8 +34,8 @@
                 <img class="brand__full" src="{{ \Modules\Core\Support\Assets::url('core', 'img/xiahdeh-logo.png') }}" alt="{{ config('xiahdeh.name') }}" width="98" height="40">
                 <img class="brand__mark" src="{{ \Modules\Core\Support\Assets::url('core', 'img/xiahdeh-mark.png') }}" alt="{{ config('xiahdeh.name') }}" width="36" height="36">
             </a>
-            <button type="button" class="icon-btn icon-btn--sm sidenav__close" x-on:click="closeMobile" title="{{ __('Close the menu') }}" aria-label="{{ __('Close the menu') }}"><x-ui::icon name="x-mark" /></button>
-            <button type="button" class="icon-btn icon-btn--sm sidenav__toggle" x-on:click="toggle" x-bind:aria-expanded="expanded" title="{{ __('Collapse the menu') }}" aria-label="{{ __('Collapse the menu') }}">
+            <button type="button" class="icon-btn sidenav__close" x-on:click="closeMobile" title="{{ __('Close the menu') }}" aria-label="{{ __('Close the menu') }}"><x-ui::icon name="x-mark" /></button>
+            <button type="button" class="icon-btn sidenav__toggle" x-on:click="toggle" x-bind:aria-expanded="expanded" title="{{ __('Collapse the menu') }}" aria-label="{{ __('Collapse the menu') }}">
                 <x-ui::icon name="chevron-double-left" />
             </button>
         </div>

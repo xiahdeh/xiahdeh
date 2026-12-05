@@ -8,7 +8,7 @@
     $line = function (string $key) use ($scores, $previous, $labels) {
         $delta = MailBlock::delta($scores[$key] ?? null, $previous[$key] ?? null);
 
-        return $labels[$key].' : '.($scores[$key] ?? '–').'/100 '.Grade::letter($scores[$key] ?? null).($delta ? ' ('.$delta['text'].')' : '');
+        return $labels[$key].' : '.($scores[$key] ?? '–').'% '.Grade::letter($scores[$key] ?? null).($delta ? ' ('.$delta['text'].')' : '');
     };
 @endphp
 {!! __('Follow-up of :host', ['host' => $host]) !!}
@@ -27,10 +27,14 @@
 @endif
 @if (count($history) > 1)
 
-{!! __('Progress over time') !!} :
-@foreach (array_slice($history, -\Modules\Scans\Mail\ScheduleReportMail::MAX_POINTS) as $point)
-{!! \Modules\Core\Support\Format::date(\Modules\Core\Support\Format::moment((int) $point['finishedAt']), 'j M Y') !!} : {!! $point['scores']['quality'] ?? '–' !!}/100
+{!! __('Analysis history') !!} :
+@foreach (array_slice($history, -\Modules\Scans\Domain\Support\HistoryImage::MAX_POINTS) as $point)
+{!! \Modules\Core\Support\Format::date(\Modules\Core\Support\Format::moment((int) $point['finishedAt']), 'j M Y') !!} : {!! $point['scores']['quality'] ?? '–' !!}%
 @endforeach
+@endif
+@if ($plan)
+
+@include('scans::mail.plan-text', ['plan' => $plan])
 @endif
 
 {!! __('See the full report') !!} : {!! $link !!}

@@ -7,20 +7,20 @@
 @endif
 {!! $qualityBlock !!}
 
-{!! $pillarsBlock !!}
-
 **{{ $verdict }}**
 
 @if ($previous === null)
 {{ __('First analysis of this address: the next ones will show how it evolves.') }}
 
 @endif
+{!! $detailsBlock !!}
+
 @if ($trendBlock)
 {!! $trendBlock !!}
 
 @endif
-@if ($changesBlock)
-{!! $changesBlock !!}
+@if ($planBlock)
+{!! $planBlock !!}
 
 @endif
 <x-mail::button :url="$link">

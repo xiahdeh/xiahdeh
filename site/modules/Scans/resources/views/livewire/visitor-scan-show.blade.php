@@ -20,7 +20,8 @@
         <div><x-ui::button variant="outline" icon="arrow-path" :href="route('visitor.form')">{{ __('Start a new analysis') }}</x-ui::button></div>
     @else
         <x-scans::scan-summary :scan="$scan" :report="$report" :history="$history" :current="$scan['token']" mode="public" :query="$focus ? ['section' => $focus] : []" :focus="$focus" />
-        <x-scans::simple-report :scan="$scan" :report="$report" :tools="$tools" />
+        <x-scans::report :scan="$scan" :report="$report" :section="$section" :tools="$tools" :selected="$selected" :filter="$filter" :device="$device" :focus="$focus" :limit="\Modules\Scans\Http\Livewire\VisitorScanShow::SIMPLE_LIMIT" />
+        <x-scans::cta />
     @endif
 
     @if ($detail ?? null)

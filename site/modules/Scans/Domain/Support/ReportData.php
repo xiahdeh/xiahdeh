@@ -42,15 +42,15 @@ final class ReportData
         };
     }
 
-    /** The sub-pillars a tool judges, for the tabs of the full report. */
+    /** The sub-pillars a tool judges, for the tabs of the analysis. */
     public static function toolsOf(string $subPillar): array
     {
         return array_values(array_filter(self::TOOL_ORDER, fn (string $tool) => in_array($tool, ['pagespeed', 'greenit', 'opquast'], true) || in_array($tool, self::FIXED_TOOLS[$subPillar] ?? [], true)));
     }
 
     /**
-     * One tool as the pages show it. With a sub-pillar, only its rules (the full report); without, all of them (the
-     * simple report).
+     * One tool as the pages show it. With a sub-pillar, only its rules (the analysis explorer); without, all of
+     * them (the PDF).
      *
      * @param  array<string, mixed>  $report
      * @return ?array{key: string, rules: list<array<string, mixed>>, score: ?int, checked: int, passed: int, failed: int, device: ?string}
@@ -76,7 +76,7 @@ final class ReportData
         $failed = count(array_filter($rules, fn (array $r) => $r['status'] === 'failed'));
         $average = count(array_filter($rules, fn (array $r) => $r['status'] === 'average'));
         $checked = $passed + $failed + $average;
-        $neutral = self::notEvaluated($tool, $tools, $subPillar, $locale, $checked);
+        $neutral = max(count(array_filter($rules, fn (array $r) => $r['status'] === 'neutral')), self::notEvaluated($tool, $tools, $subPillar, $locale, $checked));
 
         return [
             'key' => $tool,
@@ -115,6 +115,30 @@ final class ReportData
         return max(0, $known - $checked);
     }
 
+    /** The statuses the pages know: a rule the tool did not judge (skipped, incomplete, anything else) is "neutral". */
+    private static function status(?string $status): string
+    {
+        return in_array($status, ['passed', 'failed', 'average'], true) ? $status : 'neutral';
+    }
+
+    /**
+     * The rules a filter of the explorer lists: "failed" = not respected (failed or to improve), "passed", "neutral" = not evaluated, or all.
+     *
+     * @param  list<array<string, mixed>>  $rules
+     * @return list<array<string, mixed>>
+     */
+    public static function filter(array $rules, string $filter): array
+    {
+        $statuses = match ($filter) {
+            'passed' => ['passed'],
+            'neutral' => ['neutral'],
+            'all' => null,
+            default => ['failed', 'average'],
+        };
+
+        return $statuses === null ? $rules : array_values(array_filter($rules, fn (array $rule) => in_array($rule['status'], $statuses, true)));
+    }
+
     /** failed → average → passed → undecided. */
     private static function rank(string $status): int
     {
@@ -148,7 +172,7 @@ final class ReportData
                 'tool' => 'axe',
                 'id' => $rule['id'],
                 'title' => $own['title'] ?? (string) ($rule['title'] ?? $rule['id']),
-                'status' => $rule['status'] ?? 'passed',
+                'status' => self::status($rule['status'] ?? null),
                 'impact' => $rule['impact'] ?? null,
                 'count' => (int) ($rule['count'] ?? 0),
             ];
@@ -165,9 +189,9 @@ final class ReportData
             'tool' => 'pagespeed',
             'id' => $audit['id'],
             'title' => (string) ($audit['title'] ?? $audit['id']),
-            'status' => $audit['status'] ?? 'passed',
+            'status' => self::status($audit['status'] ?? null),
             'impact' => null,
-            'count' => 0,
+            'count' => count($audit['details']['items'] ?? []),
         ], array_filter($audits, fn (array $audit) => $subPillar === null || in_array($subPillar, $audit['sub-pillars'] ?? [], true))));
     }
 
@@ -185,15 +209,12 @@ final class ReportData
         ], $headers['rules'] ?? []);
     }
 
-    /** @return list<array<string, mixed>> GreenIT or Opquast; the rules the tool could not decide are left out of the lists */
+    /** @return list<array<string, mixed>> GreenIT or Opquast; a rule the tool could not decide stays in the list as not evaluated */
     private static function checklistRules(string $tool, array $data, ?string $subPillar, string $locale): array
     {
         $titles = Catalog::for($tool, $locale)['rules'];
         $rules = [];
         foreach ($data['rules'] ?? [] as $rule) {
-            if (! in_array($rule['status'] ?? null, ['passed', 'failed'], true)) {
-                continue;
-            }
             if ($subPillar !== null && ! in_array($subPillar, $rule['sub-pillars'] ?? [], true)) {
                 continue;
             }
@@ -202,9 +223,9 @@ final class ReportData
                 'tool' => $tool,
                 'id' => $rule['id'],
                 'title' => $titles[$rule['id']] ?? '#'.$rule['id'],
-                'status' => $rule['status'],
+                'status' => self::status($rule['status'] ?? null),
                 'impact' => null,
-                'count' => 0,
+                'count' => count(array_filter($rule['details'] ?? [])),
                 'ai' => (bool) ($rule['ai'] ?? false),
             ];
         }
@@ -263,7 +284,7 @@ final class ReportData
 
         return [
             'title' => $own['title'] ?? (string) ($rule['title'] ?? $id),
-            'status' => $rule['status'] ?? 'passed',
+            'status' => self::status($rule['status'] ?? null),
             'tool' => 'axe',
             'sections' => array_values(array_filter([
                 ($own['description'] ?? null) ? ['label' => 'description', 'text' => $own['description']] : null,
@@ -294,7 +315,7 @@ final class ReportData
 
         return [
             'title' => (string) ($audit['title'] ?? $id),
-            'status' => $audit['status'] ?? 'passed',
+            'status' => self::status($audit['status'] ?? null),
             'tool' => 'pagespeed',
             'sections' => array_values(array_filter([
                 ! empty($audit['description']) ? ['label' => 'description', 'text' => self::plain((string) $audit['description'])] : null,
@@ -360,7 +381,7 @@ final class ReportData
 
         return [
             'title' => Catalog::for($tool, $locale)['rules'][$id] ?? '#'.$id,
-            'status' => $rule['status'] ?? 'passed',
+            'status' => self::status($rule['status'] ?? null),
             'tool' => $tool,
             'sections' => $sections,
             'facts' => $facts,

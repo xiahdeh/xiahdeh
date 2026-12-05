@@ -33,7 +33,7 @@ function runAxe({ tags, maxItems, maxHtml }) {
   return window.axe.run({ runOnly: tags, resultTypes: ['violations', 'passes', 'incomplete'] }).then(results => ({
     violations: results.violations.map(v => ({ id: v.id, title: v.help, url: v.helpUrl, impact: v.impact, count: v.nodes.length, items: items(v.nodes) })),
     passes: results.passes.map(p => ({ id: p.id, title: p.help, url: p.helpUrl || '', count: p.nodes.length })),
-    incomplete: results.incomplete.length,
+    incomplete: results.incomplete.map(v => ({ id: v.id, title: v.help, url: v.helpUrl || '', impact: v.impact, count: v.nodes.length, items: items(v.nodes) })),
   }));
 }
 
@@ -60,8 +60,8 @@ function buildAxeReport({ violations, passes, incomplete }) {
   const severity = impact => IMPACT_ORDER.indexOf(impact) === -1 ? IMPACT_ORDER.length : IMPACT_ORDER.indexOf(impact);
   const failed = violations.map(v => ({ ...v, status: 'failed' })).sort((a, b) => severity(a.impact) - severity(b.impact));
   return {
-    rules: [...failed, ...passes.map(p => ({ ...p, status: 'passed' }))],
-    scores: { failed: violations.length, passed: passes.length, incomplete },
+    rules: [...failed, ...passes.map(p => ({ ...p, status: 'passed' })), ...incomplete.map(i => ({ ...i, status: 'incomplete' }))],
+    scores: { failed: violations.length, passed: passes.length, incomplete: incomplete.length },
   };
 }
 

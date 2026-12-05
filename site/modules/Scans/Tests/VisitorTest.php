@@ -160,21 +160,20 @@ class VisitorTest extends TestCase
         Http::assertSent(fn (Request $request) => $request->hasHeader('X-API-Key', 'test-key')); // reading by token is done with the site's key: the token is the secret
     }
 
-    public function test_a_finished_scan_shows_the_scores_and_the_ai_analysis_escaped_but_not_the_technical_detail(): void
+    public function test_a_finished_scan_shows_the_scores_and_the_action_plan_written_from_them_but_not_the_technical_detail(): void
     {
-        $report = ['analysis' => [
-            'summary' => 'Un site correct <script>alert(1)</script>',
-            'actions' => [['title' => 'Ajouter les textes alternatifs', 'why' => 'Pour les lecteurs d\'écran.', 'pillar' => 'accessibility', 'effort' => 'low']],
-        ], 'tools' => ['securityheaders' => ['rules' => [['id' => 'x', 'present' => true, 'value' => 'SECRET-TECHNICAL-VALUE']]]]];
+        $report = ['tools' => ['securityheaders' => ['rules' => [['id' => 'x', 'present' => true, 'value' => 'SECRET-TECHNICAL-VALUE']]]]];
         Http::fake(['engine.test/v1/public/'.self::TOKEN => Http::response($this->visitorScan('done', ['report' => $report]))]);
 
         $html = $this->get(route('visitor.show', ['token' => self::TOKEN]))->assertOk()->getContent();
 
         $this->assertStringNotContainsString('wire:poll', $html);
-        $this->assertStringContainsString('Ajouter les textes alternatifs', $html);
-        $this->assertStringContainsString('Accessibilité', $html);
-        $this->assertStringContainsString('&lt;script&gt;alert(1)&lt;/script&gt;', $html);
-        $this->assertStringNotContainsString('<script>alert(1)', $html);
+        $this->assertStringContainsString('Votre site internet présente un niveau de qualité satisfaisante', $html);                            // quality 82 => B
+        $this->assertStringContainsString('Votre site internet présente des problèmes sérieux de stabilité et de conformité', $html);                           // security 40 => E
+        $this->assertStringContainsString('Votre site internet offre un bon niveau de Performance', $html);                                  // performance 91 => A
+        $this->assertLessThan(strpos($html, 'Votre site internet offre un bon niveau de Performance'), strpos($html, 'Votre site internet présente des problèmes sérieux de stabilité et de conformité'), 'the pillars come weakest first: Security (E) before Performance (A)');
+        $this->assertStringContainsString('Accessibilité', $html);                                                            // the tags of the sub-pillars
+        $this->assertStringNotContainsString('Rédigé par une IA', $html);
         $this->assertStringNotContainsString('SECRET-TECHNICAL-VALUE', $html);
     }
 
@@ -218,12 +217,10 @@ class VisitorTest extends TestCase
         ], content: $body);
     }
 
-    public function test_a_signed_finished_event_sends_the_report_mail_in_the_visitors_language_with_the_analysis(): void
+    public function test_a_signed_finished_event_sends_the_report_mail_in_the_visitors_language_with_the_details_and_the_action_plan(): void
     {
         Mail::fake();
-        Http::fake(['engine.test/v1/public/'.self::TOKEN => Http::response($this->visitorScan('done', ['report' => ['analysis' => [
-            'summary' => 'Résumé de l\'IA.', 'actions' => [['title' => 'Agir', 'why' => 'Parce que.']],
-        ]]]))]);
+        Http::fake(['engine.test/v1/public/'.self::TOKEN => Http::response($this->visitorScan('done', ['report' => ['tools' => ['securityheaders' => ['rules' => [['id' => 'content-security-policy', 'present' => false, 'value' => null]]]]]]))]);
 
         $this->deliver($this->event())->assertOk();
 
@@ -234,8 +231,11 @@ class VisitorTest extends TestCase
             $this->assertSame('Votre analyse de example.com est prête', $mail->envelope()->subject);
             $html = $mail->render();
             $this->assertStringContainsString(route('visitor.show', ['token' => self::TOKEN]), $html);
-            $this->assertStringContainsString("Résumé de l'IA.", $html);
-            $this->assertStringContainsString('Agir', $html);
+            $this->assertStringContainsString("Détails de l'analyse", $html);
+            $this->assertStringContainsString('cid:radar@xiahdeh', $html);   // the web chart travels inside the message
+            $this->assertStringContainsString("Plan d'action", $html);
+            $this->assertSame('security', $mail->plan['points'][0]['pillar']);   // the weakest pillar first (security 40)
+            $this->assertNotSame([], $mail->plan['points'][0]['subs'][0]['tools']);   // with the unmet rules of its tools
             $this->assertStringContainsString('>B<', $html);   // quality 82 = B
 
             return true;
@@ -249,7 +249,7 @@ class VisitorTest extends TestCase
 
         $this->deliver($this->event())->assertOk();
 
-        Mail::assertSent(ScanReportMail::class, fn (ScanReportMail $mail) => $mail->summary === null && $mail->scores['quality'] === 82);
+        Mail::assertSent(ScanReportMail::class, fn (ScanReportMail $mail) => $mail->plan === null && $mail->scores['quality'] === 82);
     }
 
     public function test_a_failed_scan_sends_a_mail_that_leads_back_to_the_form(): void

@@ -1,19 +1,20 @@
 @php
-        
+    use Modules\Scans\Domain\Support\Pillars;
+
     $rows = [
-        'quality' => [__('Overall quality'), 0],
-        'responsibility' => [__('Responsibility'), 0], 'accessibility' => [__('Accessibility'), 1], 'sobriety' => [__('Sobriety'), 1],
-        'performance' => [__('Performance'), 0], 'efficiency' => [__('Efficiency'), 1], 'visibility' => [__('Visibility'), 1],
-        'security' => [__('Security'), 0], 'stability' => [__('Stability'), 1], 'conformity' => [__('Conformity'), 1],
+        'quality' => [Pillars::label('quality'), 0],
+        'responsibility' => [Pillars::label('responsibility'), 0], 'accessibility' => [Pillars::label('accessibility'), 1], 'sobriety' => [Pillars::label('sobriety'), 1],
+        'performance' => [Pillars::label('performance'), 0], 'efficiency' => [Pillars::label('efficiency'), 1], 'visibility' => [Pillars::label('visibility'), 1],
+        'security' => [Pillars::label('security'), 0], 'stability' => [Pillars::label('stability'), 1], 'conformity' => [Pillars::label('conformity'), 1],
     ];
 @endphp
 <div class="stack">
-    <div class="page__head">
+    <div class="page__head scans__head-back">
+        <x-ui::icon-button square icon="arrow-left" :label="__('My scans')" :href="route('scans.index')" wire:navigate.hover />
         <div class="page__title">
             <h1>{{ __('Compare analyses') }}</h1>
             <p class="page__subtitle">{{ __('Scores out of 100. The arrows show the change from the first analysis.') }}</p>
         </div>
-        <x-ui::icon-button square icon="arrow-left" :label="__('My scans')" :href="route('scans.index')" wire:navigate.hover />
     </div>
 
     @if ($unavailable)
@@ -46,10 +47,10 @@
                                     @endphp
                                     <td>
                                         <x-scans::grade :score="$value" size="sm" />
-                                        @if ($delta !== null && $delta !== 0)
-                                            <span @class(['scans__delta', 'scans__delta--up' => $delta > 0, 'scans__delta--down' => $delta < 0])>
-                                                {{ $delta > 0 ? '▲' : '▼' }} {{ abs($delta) }}
-                                                <span class="sr-only">{{ $delta > 0 ? __('better') : __('worse') }}</span>
+                                        @if ($delta !== null)
+                                            <span @class(['scans__delta', 'scans__delta--up' => $delta > 0, 'scans__delta--down' => $delta < 0, 'scans__delta--same' => $delta === 0])>
+                                                {{ $delta > 0 ? '+'.$delta : ($delta < 0 ? '−'.abs($delta) : '=') }}
+                                                <span class="sr-only">{{ $delta > 0 ? __('better') : ($delta < 0 ? __('worse') : __('Unchanged')) }}</span>
                                             </span>
                                         @endif
                                     </td>

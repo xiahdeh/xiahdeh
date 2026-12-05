@@ -6,7 +6,6 @@ import { collectPage } from './tools/page.js';
 import { evaluateGreenit } from './tools/greenit.js';
 import { evaluateOpquast } from './tools/opquast.js';
 import { analyzeOpquast } from './tools/gemini.js';
-import { writeAnalysis } from './tools/analysis.js';
 import { computeScores, psiSubPillarScores, ruleSubPillars, SUB_PILLARS } from './scoring.js';
 
 export const REPORT_SCHEMA = 2;
@@ -35,7 +34,7 @@ const STEPS = [
   { id: 'opquast', required: false, needs: ['page', 'gemini'], run: (ctx, r) => evaluateOpquast({ page: r.page, ai: r.gemini }) },
 ];
 
-export const STEP_IDS = [...STEPS.map(s => s.id), 'analysis']; // 'analysis' runs once every other step is settled
+export const STEP_IDS = STEPS.map(s => s.id);
 
 const average = values => {
   const valid = values.filter(v => v != null);
@@ -120,26 +119,6 @@ export async function runPipeline(scan, { config, onStep = () => {}, signal, gem
   const scores = computeScores({ psi: deviceSubPillars, securityHeaders: securityheaders, axe, ecoindex, greenit, opquast });
   const errors = Object.fromEntries(outcomes.filter(o => o.error).map(o => [o.step.id, o.error]));
 
-  // The written analysis comes last: it reads the finished scores and rules. Optional like the other extras.
-  let analysis = null;
-  onStep('analysis', 'running');
-  try {
-    analysis = await writeAnalysis({
-      results: { pagespeedinsights, securityheaders, ecoindex, axe, greenit, opquast },
-      scores,
-      host: scan.host,
-      locale: scan.locale,
-      apiKey: config.geminiApiKey,
-      model: config.geminiModel,
-      models: geminiModels,
-      timeoutMs: config.toolTimeoutMs,
-    });
-    onStep('analysis', 'done');
-  } catch (err) {
-    onStep('analysis', 'error');
-    errors.analysis = err.message || String(err);
-  }
-
   return {
     schema: REPORT_SCHEMA,
     id: scan.id,
@@ -151,7 +130,6 @@ export async function runPipeline(scan, { config, onStep = () => {}, signal, gem
     durationMs: Date.now() - startedAt,
     engineVersion: config.version,
     scores,
-    ...(analysis && { analysis }),
     tools: {
       pagespeedinsights,
       securityheaders,

@@ -12,7 +12,7 @@ ARG PHP_VERSION=8.4
 # ---------------------------------------------------------------- base: PHP + extensions
 FROM dunglas/frankenphp:1-php${PHP_VERSION}-bookworm AS base
 
-RUN install-php-extensions intl opcache zip
+RUN install-php-extensions gd intl opcache zip
 
 COPY docker/php.ini $PHP_INI_DIR/conf.d/zz-xiahdeh.ini
 COPY docker/Caddyfile /etc/caddy/Caddyfile

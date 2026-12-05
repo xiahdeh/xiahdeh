@@ -18,7 +18,7 @@ final class Nav
     private array $items = [];
 
     /**
-     * @param  string  $zone  "side" (desktop side menu) | "main" (top bar, tablet) | "tabbar" (phones) | "user" (avatar menu)
+     * @param  string  $zone  "side" (desktop side menu) | "main" (top bar, tablet) | "tabbar" (phones and tablets) | "user" (avatar menu)
      * @param  string  $label  English source string (translated when rendered)
      * @param  ?string  $pattern  route-name pattern that marks the entry active, e.g. "bubbles.*"
      * @param  ?Closure(): bool  $when

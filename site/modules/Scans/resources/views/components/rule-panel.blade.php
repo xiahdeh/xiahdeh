@@ -10,21 +10,19 @@
         'difficulty' => __('Difficulty (1 to 5)'), 'priority' => __('Priority (1 to 5)'),
     ];
     $impactLabels = ['critical' => __('Critical'), 'serious' => __('Serious'), 'moderate' => __('Moderate'), 'minor' => __('Minor')];
-    $statusLabel = match ($detail['status']) { 'passed' => __('Respected'), 'average' => __('To improve'), default => __('Failed') };
 @endphp
 <div class="drawer scans__drawer" role="dialog" aria-modal="true" aria-labelledby="rule-title" x-data="ruleDrawer" x-on:keydown.escape.window="close">
     <div class="drawer__backdrop" wire:click="closeRule"></div>
     <div class="drawer__panel" x-trap.noscroll="active">
         <header class="drawer__head">
             <div class="scans__drawer-title">
-                <span class="scans__status" data-status="{{ $detail['status'] }}" aria-hidden="true"></span>
                 <h2 class="drawer__title" id="rule-title">{{ $detail['title'] }}</h2>
             </div>
-            <button type="button" class="icon-btn icon-btn--sm" wire:click="closeRule" aria-label="{{ __('Close') }}"><x-ui::icon name="x-mark" /></button>
+            <button type="button" class="icon-btn icon-btn--square" wire:click="closeRule" aria-label="{{ __('Close') }}"><x-ui::icon name="x-mark" /></button>
         </header>
         <div class="drawer__body">
-            <p><span @class(['chip', 'chip--green' => $detail['status'] === 'passed', 'chip--red' => $detail['status'] === 'failed', 'chip--orange' => $detail['status'] === 'average'])>{{ $statusLabel }}</span>
-                @if ($detail['ai'])<span class="chip chip--solid">{{ __('AI only') }}</span>@endif</p>
+            <p class="chip-row"><x-scans::rule-status :status="$detail['status']" />
+                @if ($detail['ai'])<span class="chip chip--solid">{{ __('AI') }}</span>@endif</p>
 
             @foreach ($detail['sections'] as $section)
                 <section class="scans__explain">

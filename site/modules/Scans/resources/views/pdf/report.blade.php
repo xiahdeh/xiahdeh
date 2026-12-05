@@ -1,4 +1,5 @@
 @php
+    use Modules\Scans\Domain\Support\Pillars;
     use Modules\Core\Support\Format;
     use Modules\Scans\Domain\Support\Grade;
     use Modules\Scans\Domain\Support\ReportData;
@@ -6,12 +7,11 @@
     $scores = $scan['scores'] ?? [];
     $quality = $scores['quality'] ?? null;
     $hex = fn (?int $score, string $size = '') => '<span class="hex hex--'.strtolower(Grade::letter($score) ?? 'na').($size ? " hex--$size" : '').'">'.(Grade::letter($score) ?? '–').'</span>';
-    $pillarLabels = ['responsibility' => __('Responsibility'), 'performance' => __('Performance'), 'security' => __('Security')];
+    $pillarLabels = Pillars::labels(['responsibility', 'performance', 'security']);
     $pillarText = ['responsibility' => __('Accessible and sober'), 'performance' => __('Efficient and visible'), 'security' => __('Stable and compliant')];
-    $subLabels = ['accessibility' => __('Accessibility'), 'sobriety' => __('Sobriety'), 'efficiency' => __('Efficiency'), 'visibility' => __('Visibility'), 'stability' => __('Stability'), 'conformity' => __('Conformity')];
-    $efforts = ['low' => __('Quick win'), 'medium' => __('Some work'), 'high' => __('Big project')];
+    $subLabels = Pillars::labels(['accessibility', 'sobriety', 'efficiency', 'visibility', 'stability', 'conformity']);
     $date = Format::date(Format::moment($scan['finishedAt'] ?? $scan['createdAt'] ?? now()->getTimestampMs()), 'j F Y');
-    $evolutionRows = ['quality' => __('Overall quality'), 'responsibility' => __('Responsibility'), 'performance' => __('Performance'), 'security' => __('Security')];
+    $evolutionRows = Pillars::labels(['quality', 'responsibility', 'performance', 'security']);
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
@@ -28,7 +28,7 @@
     <p class="cover__site">{{ $scan['url'] }}</p>
     <ul class="cover__tags">@foreach ($tags as $tag)<li>{{ $tag['text'] }}</li>@endforeach</ul>
     <div class="cover__grade">
-        <div>{!! $hex($quality, 'lg') !!}<span class="score">{{ $quality !== null ? $quality.'/100' : '' }}</span></div>
+        <div>{!! $hex($quality, 'lg') !!}<span class="score">{{ $quality !== null ? $quality.'%' : '' }}</span></div>
         <p class="cover__verdict">{{ Grade::verdict($quality) }}</p>
     </div>
     <div class="cover__foot"><span>{{ config('xiahdeh.name') }} · {{ parse_url((string) config('xiahdeh.site_url'), PHP_URL_HOST) }}</span><span>{{ config('xiahdeh.support_email') }}</span></div>
@@ -37,13 +37,13 @@
 <main>
     <section class="section">
         <span class="eyebrow">{{ __('Your results') }}</span>
-        <h2>{{ __('Based on 3 pillars and 6 sub-pillars') }}</h2>
+        <h2>{{ __('Details on the pillars and sub-pillars') }}</h2>
         <div class="pillars">
             @foreach (ReportData::PILLARS as $pillar => $subs)
                 <div class="card">
                     <div class="pillar__head">
                         <div><h3>{{ $pillarLabels[$pillar] }}</h3><p>{{ $pillarText[$pillar] }}</p></div>
-                        <div>{!! $hex($scores[$pillar] ?? null) !!}<span class="score">{{ isset($scores[$pillar]) ? $scores[$pillar].'/100' : '' }}</span></div>
+                        <div>{!! $hex($scores[$pillar] ?? null) !!}<span class="score">{{ isset($scores[$pillar]) ? $scores[$pillar].'%' : '' }}</span></div>
                     </div>
                     @foreach ($subs as $sub)
                         <div class="sub">
@@ -64,7 +64,7 @@
     @if (count($history) > 1)
         <section class="section">
             <span class="eyebrow">{{ __('Progress') }}</span>
-            <h2>{{ __('Progress over time') }}</h2>
+            <h2>{{ __('Analysis history') }}</h2>
             <div class="card">
                 <x-scans::evolution-chart :history="$history" :current="$currentKey" />
                 @if ($previous)
@@ -79,7 +79,7 @@
                             <li>
                                 <strong>{{ $label }}</strong>
                                 <span class="values">{!! $hex($before, 'sm') !!} → {!! $hex($now, 'sm') !!}</span>
-                                <span @class(['up' => $delta > 0, 'down' => $delta < 0])>@if ($delta === null)@elseif ($delta === 0){{ __('Unchanged') }}@else{{ $delta > 0 ? '▲ +' : '▼ ' }}{{ $delta }} {{ __('points') }}@endif</span>
+                                <span @class(['up' => $delta > 0, 'down' => $delta < 0])>@if ($delta === null)@elseif ($delta === 0){{ __('Unchanged') }}@else{{ $delta > 0 ? '▲ +'.$delta : '▼ −'.abs($delta) }} {{ __('points') }}@endif</span>
                             </li>
                         @endforeach
                     </ul>
@@ -87,24 +87,22 @@
             </div>
         </section>
     @endif
-    @if (! empty($report['analysis']))
+    @if ($scores !== [])
+        @php $plan = \Modules\Scans\Domain\Support\ActionPlan::for($scores); @endphp
         <section class="section">
             <span class="eyebrow">{{ __('In plain words') }}</span>
-            <h2>{{ __('Analysis and action plan') }}</h2>
-            <p class="lead">{{ $report['analysis']['summary'] ?? '' }}</p>
-            @if (! empty($report['analysis']['actions']))
-                <ol class="actions">
-                    @foreach ($report['analysis']['actions'] as $action)
-                        <li>
-                            <strong>{{ $action['title'] ?? '' }}</strong>
-                            @if (isset($subLabels[$action['pillar'] ?? '']))<span class="tag">{{ $subLabels[$action['pillar']] }}</span>@endif
-                            @if (isset($efforts[$action['effort'] ?? '']))<span class="tag">{{ $efforts[$action['effort']] }}</span>@endif
-                            <span class="muted">{{ $action['why'] ?? '' }}</span>
-                        </li>
-                    @endforeach
-                </ol>
-            @endif
-            <p class="note">{{ __('Written by an AI from the measurements of this analysis: a guide to start with, not a certainty.') }}</p>
+            <h2>{{ __('Action plan') }}</h2>
+            <p class="lead">{{ $plan['summary'] }}</p>
+            <ol class="actions">
+                @foreach ($plan['points'] as $point)
+                    <li>
+                        <span class="actions__rank" style="background: var(--grade-{{ $point['tone'] }})">{{ $point['letter'] }}</span>
+                        <strong>{{ $point['label'] }}</strong>
+                        @foreach ($point['subs'] as $sub)<span class="tag" style="background: var(--grade-{{ $sub['tone'] }})">{{ $sub['label'] }}@if ($sub['score'] !== null) • {{ $sub['score'] }}%@endif</span>@endforeach
+                        <span class="muted">{{ $point['text'] }}</span>
+                    </li>
+                @endforeach
+            </ol>
         </section>
     @endif
 
@@ -115,13 +113,14 @@
             @foreach ($tools as $tool)
                 @php
                     $info = ReportData::toolInfo($tool['key']);
-                    $points = array_slice(array_values(array_filter($tool['rules'], fn (array $r) => $r['status'] !== 'passed')), 0, $limit);
-                    $more = count(array_filter($tool['rules'], fn (array $r) => $r['status'] !== 'passed')) - count($points);
+                    $unmet = ReportData::filter($tool['rules'], 'failed');
+                    $points = array_slice($unmet, 0, $limit);
+                    $more = count($unmet) - count($points);
                 @endphp
                 <div class="card tool">
                     <div class="tool__head">
                         <div><h3>{{ $info['name'] }}</h3><p>{{ $info['text'] }}</p></div>
-                        <div>{!! $hex($tool['score'], 'sm') !!}<span class="score">{{ $tool['score'] !== null ? $tool['score'].'/100' : '' }}</span></div>
+                        <div>{!! $hex($tool['score'], 'sm') !!}<span class="score">{{ $tool['score'] !== null ? $tool['score'].'%' : '' }}</span></div>
                     </div>
                     @if ($tool['key'] === 'ecoindex')
                         @php $eco = $report['tools']['ecoindex']; @endphp

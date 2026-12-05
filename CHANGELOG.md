@@ -3,6 +3,200 @@
 Versions au format `YYYY.MM.DD[.n]`. Le moteur (`api/`) suit `api/package.json` ; le site (`site/`) affiche la date de son dernier fichier modifié.
 L'historique d'avant le redémarrage est dans `BACKUP/CHANGELOG.md` (versions jusqu'à 2026.11.17.5, plugin WordPress compris).
 
+## 2026.12.06 — Plan d'action en frise, e-mails refaits comme la page, vue simplifiée
+
+### API (`api/`, version `2026.12.06`)
+- **L'étape `browser` renvoie aussi les règles axe « à vérifier à la main »** dans `axe.rules` (`status: incomplete`, avec leurs éléments) ; `scores.incomplete` en donne le nombre. Elles n'entrent pas dans la note (`passRate`). `docs/openapi.yaml` et `docs/README.md` à jour.
+
+### Site (`site/`, version `2026.12.06`)
+- **Plan d'action refait en frise** : 3 cartes numérotées, les piliers **du plus faible au meilleur** ; dans chacune, les sous-piliers du plus faible au meilleur (tag de score) et, pour chaque outil, ses **5 premières règles non respectées** en tags (comme les listes d'outils côté client). Ni points gagnables, ni durée, ni bouton de rendez-vous (la barre collante en tient lieu). Le PDF garde sa version courte.
+- **E-mails alignés sur la page** (visiteur et analyse planifiée) : qualité, **détails de l'analyse** (la toile en image, puis la liste des scores avec l'évolution depuis l'analyse précédente), **historique des analyses** (le même graphique que dans l'application, en image) et **plan d'action**. Celui d'un visiteur liste 5 règles par outil ; celui d'une **analyse planifiée liste toutes les règles non respectées**. Le bloc « Ce qui a changé » disparaît (les évolutions sont dans la liste) ; le résumé et les actions rédigés par l'IA, supprimés depuis la .25, quittent aussi l'e-mail du visiteur.
+- **Images des e-mails** : `RadarImage` et `HistoryImage` dessinent les deux graphiques en PNG avec GD (un client de messagerie n'affiche pas le SVG) ; les lettres viennent d'une image faite avec DM Sans (`resources/mail/font.png`, `resources/mail/radar/`), car GD n'a pas de police ici. Les images voyagent dans le message (`cid:`).
+- **« Vue client » devient « Vue simplifiée »** et passe juste avant la corbeille dans l'en-tête d'une analyse.
+- **Toile « Détails de l'analyse »** : 5 anneaux de 20 %, infobulle au clic (qualité au centre), descriptions grises des piliers et sous-piliers sous leur nom, tags de score à largeur uniforme avec flèche d'ouverture ; historique : infobulle avec séparateurs et tags de score.
+- **Listes de règles** : pastille d'état, tag IA à droite, petite bulle chiffrée (éléments concernés), tableau PageSpeed à colonnes fixes (aussi en vue simplifiée) ; « Plan d'action » et « Historique des analyses » remplacent les anciens titres.
+- **Modale plein écran** : contenu sur toute la largeur ; tous les boutons icônes ont la même taille ; champs à icône à espacement régulier.
+
+### Infra
+- **Image du site : extension PHP `gd` ajoutée** (images des e-mails) — l'image est reconstruite au déploiement.
+- Audit du jour (npm, composer, système, ssh, pare-feu, conteneurs, certificat, disque) : rien à monter, tout est sain.
+## 2026.12.05.25 — Sous-piliers en modale, vue client, plan d'action sans IA
+
+### API (`api/`, version `2026.12.05.25`)
+- **L'étape `analysis` (résumé et actions rédigés par l'IA) est supprimée** : le rapport n'a plus de champ `analysis` ni d'`errors.analysis`, et `steps` n'a plus de clé `analysis` (contrat et `docs/` mis à jour). Les anciens rapports gardent leur champ, que le site ne lit plus. Les appels à l'IA ne servent plus que pour Opquast (`gemini`).
+
+### Site (`site/`, version `2026.12.05.25`)
+- **Plus de switch « Analyse simple / complète »** : le rôle décide. Un membre et un visiteur voient 5 éléments par liste et le bandeau de rendez-vous ; un administrateur voit tout.
+- **Un sous-pilier s'ouvre dans une modale plein écran** (fermable par la croix ou Échap ; Échap ferme d'abord le panneau d'une règle ouvert dessus) : outils, appareil, filtres et règles. La carte devient « Détails sur les piliers et sous-piliers ».
+- **Bouton « Vue client » (administrateurs)** entre favoris et téléchargement : icône de présentation (celle de Caravane), barrée quand elle est active, `?client=1`. La page montre alors ce que voit un client : 5 éléments par liste, note en pointillés, bandeau en couleur primaire.
+- **« Analyse et plan d'action » sans IA** : une phrase par niveau de qualité (A à F), puis les 3 piliers du plus faible au plus fort, numérotés 1 à 3 sur la couleur de leur note, avec leurs 2 sous-piliers en tags colorés et une phrase par pilier et par note (même tournure). Le texte « Rédigé par une IA… » disparaît ; même plan dans le PDF.
+- **Textes de la v1 pour le plan d'action** : l'intro reprend les phrases de la v1 par niveau de qualité (A à F) ; chaque pilier a la phrase de la v1 à trois niveaux (A-B bon, C-D lacunes, E-F problèmes).
+- **Émojis devant les noms de piliers et de sous-piliers** (🌍 ⚡ 🛡️ 👤 🌿 🎯 👁️ 💗 ⚖️, ceux de la v1), partout : rapport, modale, plan d'action, graphique, comparaison, e-mail, PDF (`Domain/Support/Pillars`).
+- **Onglets sans retour à la ligne** : les onglets à colonnes égales gardent chaque libellé sur une ligne (la barre défile sur les écrans étroits plutôt que de couper « PageSpeed Insights »).
+- En-tête d'une analyse : **pastille d'état** à côté du nom, centrée verticalement.
+- **Tags de note des piliers** : largeur naturelle (comme dans la liste des analyses), alignés à droite.
+- Note de la liste limitée : « Vous êtes limité à 5 éléments par catégorie. », avec les pointillés d'avant.
+- Étapes de progression : « Préparation du rapport » démarre quand les trois piliers sont finis.
+
+### Infra
+- Audit du jour (npm, composer, système, ssh, pare-feu, conteneurs, certificat, disque) : rien à monter, tout est sain.
+## 2026.12.05.24 — Barre de navigation du bas dès la tablette
+
+### API (`api/`, version `2026.12.05.24`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.24`)
+- **Barre de navigation fixe en bas (raccourcis)** : elle s'affiche maintenant sur téléphone **et** tablette (moins de 992 px), comme la disposition mobile (en-tête, page qui défile, barre en bas). Avant, elle disparaissait entre 768 et 991 px. Les notifications, les messages (toasts) et le sélecteur d'analyses s'arrêtent au-dessus de la barre.
+- **Bannière « Besoin d'améliorer… »** : sur téléphone et tablette elle touche la barre du bas (la page n'a plus de marge basse quand elle l'affiche) ; dans l'iframe, elle n'est plus décalée sous l'écran.
+
+### Infra
+- Rien à signaler.
+## 2026.12.05.23 — Badge de note des piliers centré verticalement
+
+### API (`api/`, version `2026.12.05.23`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.23`)
+- **Badge de note de chaque pilier** (Responsabilité, Performance, Sécurité) : centré verticalement sur le bloc titre + texte, au lieu d'être collé en haut.
+
+### Infra
+- Rien à signaler.
+## 2026.12.05.22 — Bannière pleine largeur, badges de note alignés
+
+### API (`api/`, version `2026.12.05.22`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.22`)
+- **Bannière « Besoin d'améliorer la qualité de votre site internet ? »** : pleine largeur, d'un bord à l'autre de la zone de contenu (plus de carte arrondie avec marges), sur ordinateur, tablette et téléphone ; elle reste collée en bas.
+- **Badges de note des piliers** : même largeur pour tous, alignés en colonne (pilier et sous-piliers), y compris quand le badge passe sous le titre sur petit écran.
+
+### Infra
+- Rien à signaler.
+## 2026.12.05.21 — Analyse simple et complète unifiées, cloche et fenêtres retouchées
+
+### API (`api/`, version `2026.12.05.21`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.21`)
+- **« Rapport simple / complet » devient « Analyse simple / complète »** partout. Les deux onglets se partagent la largeur (50/50) sur tous les écrans.
+- **Une seule exploration** (`<x-scans::report>` + trait `ExploresReport`, qui remplacent `simple-report` et `full-report`) : piliers et sous-piliers, onglets d'outils, appareil (Mobile / Ordinateur à 50/50), filtres À corriger / Respectées / Toutes. L'analyse simple (page visiteur, onglet de l'admin) fait pareil mais ne liste que 5 règles par liste, avec l'encart bleu « Analyse simple limitée à 5 éléments par catégorie. » ; une règle hors liste ne s'ouvre pas, même par l'adresse. La page visiteur ciblée par `?section=` s'ouvre sur son sous-pilier.
+- **Piliers** : le grand encart gris « Choisissez un sous-pilier… » disparaît ; un second clic sur le sous-pilier ouvert revient à la vue d'ensemble ; les textes des sous-piliers sont alignés sur ceux du pilier ; le badge de note devient une étiquette « B • 78% » (plus d'hexagones dans les listes d'outils) et passe sous le titre quand celui-ci devrait se couper au milieu d'un mot.
+- **Onglets à largeur égale** : colonnes strictement égales (un libellé long passe à la ligne au lieu d'élargir sa colonne), police et marges réduites sous 478 px, plus aucun mot coupé à 300 px.
+- **Bandeau de rendez-vous** sur toute la largeur : bouton à droite sur ordinateur, titre et bouton empilés à droite de l'icône sur téléphone.
+- **Cloche** : « tout marquer comme lu / non lu » en boutons-icônes avec `title` et libellé accessible (l'icône et le texte changent).
+- **Évolution** : fenêtre Du / Au à 50/50 avec les bonnes marges, « Fermer » sur toute la largeur ; la plage de dates avec l'icône d'agenda tient sur une ligne entre les flèches (dates raccourcies, flèches réduites sous 360 px).
+- **Fenêtre d'une règle** : la croix de fermeture est carrée (elle était écrasée).
+- **Infobulle d'un point du graphique** : sur ordinateur (≥ 992 px), elle se place sous le point et sa flèche le désigne (l'encart reste dans le graphique) ; sur tablette et téléphone, elle reste centrée.
+
+### Infra
+- Rien à monter (audit propre le même jour).
+
+## 2026.12.05.20 — Encart « Liste non exhaustive », bandeau de rendez-vous collé en bas
+
+### API (`api/`, version `2026.12.05.20`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.20`)
+- **« D'autres points sont à améliorer »** : l'ampoule et le bouton disparaissent. L'encart porte maintenant une icône d'information (blanche sur fond de la couleur primaire) et un texte court, « Liste non exhaustive » ; l'invitation à prendre rendez-vous n'est plus répétée là. (Le PDF garde son paragraphe avec le lien.)
+- **Rendez-vous** : le grand encart bleu « Besoin d'aide pour améliorer… » en bas du rapport est remplacé par un bandeau de la couleur primaire collé en bas de la page, juste au-dessus de la barre du bas sur téléphone : icône d'information à gauche, à droite le petit titre blanc « Besoin d'améliorer la qualité de votre site internet ? » puis, dessous, le bouton agenda « Prendre rendez-vous ». Il prend toute la largeur du contenu sur ordinateur aussi, et reste lisible à 300 px.
+
+### Infra
+- Rien à monter (audit propre le même jour).
+
+## 2026.12.05.19 — En-tête sur une ligne, infobulle sous le point, badge sans icône, cadran fermé au clic
+
+### API (`api/`, version `2026.12.05.19`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.19`)
+- **En-tête d'une analyse et comparaison** : le bouton de retour est à gauche (avant le titre, sur la comparaison) ; dans l'analyse, les actions (favori, PDF, historique, corbeille) sont sur la même ligne que le retour, à l'opposé (à droite), puis viennent le titre et les tags, sur tous les écrans. En dessous de 400 px les boutons passent à 36 px pour tenir sur une seule ligne.
+- **Infobulle d'un point, position** : elle se place juste sous le point de qualité de l'analyse (le point reste visible, les lignes du graphique ne sont plus masquées autour de lui) ; noms en noir, carrés de lettre toujours carrés. L'info-bulle native du navigateur (le titre du dessin, qui s'affichait par-dessus) est retirée : le graphique garde son nom accessible par `aria-label`.
+- **Badge de note** : « B • 78% », une puce entre la lettre et le pourcentage, sans icône.
+- **Infobulle de l'anneau** : un clic ou un toucher ailleurs que sur un arc la ferme, sur tous les appareils (au toucher, elle restait ouverte).
+
+### Infra
+- Rien à monter (audit propre le même jour). Le code du site ne se remplace sur le serveur que par une image de version plus récente : un correctif livré sous le même numéro n'est pas appliqué, d'où ce numéro .19.
+
+## 2026.12.05.18 — Anneau coloré par note, graphique en bleu et noir, infobulles, badge de note, correctif mobile
+
+### API (`api/`, version `2026.12.05.18`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.18`)
+- **Carte de qualité** : chaque arc de l'anneau et chaque pastille de la liste prend la couleur de sa note (A vert à F rouge foncé, mêmes couleurs que les hexagones), au lieu d'une couleur par pilier.
+- **Infobulle de l'anneau** : au survol (souris) ou au toucher d'un arc, une petite boîte donne le nom du pilier ou du sous-pilier et son score ; la liste à côté dit déjà la même chose pour les lecteurs d'écran, l'image reste cachée d'eux.
+- **Graphique d'évolution** : la qualité en bleu épais, les piliers en traits noirs pleins, les sous-piliers en traits noirs en tirets (légende comprise, PDF aussi) ; les anciennes couleurs par pilier et leurs jeux de pointillés sont retirés. Pour savoir quelle ligne est laquelle : survol ou clic de la légende, ou infobulle d'un point.
+- **Infobulle d'un point** : posée par-dessus la grille (et non en dessous), centrée sur tous les écrans, avec sa flèche en haut au milieu ; les pourcentages y prennent la couleur de leur note, comme dans la carte de qualité.
+- **Infobulle d'un point, présentation et ouverture** : chaque ligne reprend celle de la carte de qualité (petit carré de la couleur de la note devant le nom, carré de lettre juste après le pourcentage, puis l'évolution). Elle s'ouvre maintenant au survol à la souris (elle laisse passer le pointeur et disparaît avec lui) ; un clic, Entrée ou un toucher l'épingle ouverte (flèches et lien utilisables), Échap ou un clic ailleurs la ferme.
+- **Badge de note** : dans la liste des analyses et en tête de l'analyse détaillée, la note devient le premier badge (« B 78% », fond de la couleur de la note, texte blanc) ; l'hexagone à côté des favoris et de la corbeille disparaît de la liste.
+- **Mobile (Firefox Android)** : la mise en page téléphone n'est plus dimensionnée avec `100vh`/`100dvh`, que Firefox Android interprète autrement que la zone visible (défilement latéral et vertical du document, barre du bas poussée hors écran). Le corps est épinglé à l'écran (`position: fixed; inset: 0`), seul le contenu défile, et tout débordement horizontal du contenu est coupé. Mesuré à 300 et 450 px sur les pages Planification, Analyses, Nouvelle analyse, Compte et Système : aucun défilement du document, barre du bas toujours visible (à confirmer sur le téléphone après déploiement).
+
+### Infra
+- Rien à monter (audit propre le même jour).
+
+## 2026.12.05.17 — Période « Personnaliser » comme avant, flèche sur l'encart du graphique
+
+### API (`api/`, version `2026.12.05.17`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.17`)
+- **Personnaliser** : le comportement du .16 (la boîte des dates s'ouvrait dès l'ouverture de la liste, par-dessus elle) est retiré. Quand « Personnaliser » est déjà la période, la liste affiche un espace réservé caché à la place : on peut donc re-choisir « Personnaliser » pour faire revenir la boîte des dates, y compris après une actualisation de la page. Le sélecteur n'est plus lié directement à la page : il envoie la période à Livewire depuis le script du graphique.
+- **Encart de détail d'un point** : une petite flèche centrée en haut (vers le graphique) quand l'encart est sous le graphique ou sous son point, en bas quand il est au-dessus.
+
+### Infra
+- Rien à monter (audit propre le même jour).
+
+## 2026.12.05.16 — Graphique d'évolution : pleine largeur, boutons d'affichage justes
+
+### API (`api/`, version `2026.12.05.16`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.16`)
+- **Évolution dans le temps** : le graphique prend toute la largeur de la carte (plafond relevé de 620 à 900 px) ; l'étiquette de date de l'analyse affichée n'est plus dessinée quand elle chevauche celle du début ou de la fin.
+- **Tout afficher / Tout masquer** : l'état se calcule d'après les lignes réellement affichées, donc « Tout afficher » est grisé dès que tout est visible (y compris au chargement ou à l'actualisation de la page) et « Tout masquer » dès que tout est caché.
+- **Personnaliser** : après une actualisation sur cette période, ouvrir la liste des périodes redonne la boîte des dates (choisir à nouveau la même entrée n'envoie aucun événement au navigateur).
+
+### Infra
+- Rien à monter (audit propre le même jour).
+
+## 2026.12.05.15 — Rapport complet : hexagones alignés, noms d'outils sans doublon
+
+### API (`api/`, version `2026.12.05.15`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.15`)
+- **Rapport complet** : les hexagones des sous-piliers s'alignent verticalement sur ceux des piliers (le bouton du sous-pilier les décalait de 11 px vers la gauche).
+- **Nom de l'outil** : il n'est plus répété sous l'hexagone quand un titre le dit déjà (panneau d'un outil, carte d'un sous-pilier dans une iframe) ; il reste lu par les lecteurs d'écran.
+
+### Infra
+- Rien à monter (audit propre le même jour).
+
+## 2026.12.05.14 — Notes en % dans les e-mails et le PDF, écarts en couleur
+
+### API (`api/`, version `2026.12.05.14`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.14`)
+- **E-mails et PDF** : les notes passent de « 78/100 » à « 78% » (objet et aperçu du suivi, rapport simple, version texte, liste d'analyses en masse, PDF).
+- **Écarts entre deux analyses** (« +1 », « −2 », « = ») : vert quand ça progresse, rouge quand ça recule, noir quand rien ne change, partout (infobulle du graphique, comparaison de plusieurs analyses, e-mails, PDF). L'infobulle du graphique n'affichait pas les couleurs (une règle de gris les écrasait).
+
+### Infra
+- Rien à monter (audit propre le même jour).
+
+## 2026.12.05.13 — Notes en %, graphique plus lisible
+
+### API (`api/`, version `2026.12.05.13`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.05.13`)
+- **Notes en %** partout dans l'application (« 78% » au lieu de « 78/100 ») ; les e-mails et le PDF gardent « /100 » pour l'instant. Dans l'hexagone des listes et du rapport, la note s'affiche en petit sous la lettre.
+- **Anneau des sous-piliers** : le grand chiffre de qualité prend la couleur de la note globale.
+- **Évolution dans le temps** : « Tout afficher » / « Tout masquer » sont grisés une fois cliqués (ils redeviennent actifs dès qu'on touche aux lignes) ; survoler ou cliquer une ligne de la légende la met en avant sur le graphique ; l'infobulle d'un point indique l'écart avec l'analyse précédente ; « Période personnalisée » devient « Personnaliser » et ouvre un sélecteur de plage flottant (dates saisies ou calendrier) sans déplacer la liste, sans débordement jusqu'à 300 px.
+- « Analyses de cette adresse » devient « Historique des analyses ».
+
+### Infra
+- Rien à monter (audit à jour).
+
 ## 2026.12.05.12 — Listes, plannings et graphique retouchés
 
 ### API (`api/`, version `2026.12.05.12`)

@@ -54,21 +54,11 @@
     --line-color: color-mix(in srgb, var(--gray-color-alt) 65%, transparent);
     --primary-tint: color-mix(in srgb, var(--primary-color) 10%, var(--white-color));
     --primary-dark: color-mix(in srgb, var(--primary-color) 85%, var(--black-color));
-    /* Quality score and progress chart: the brand blue for the overall quality; each pillar has a base colour, the pillar itself
-       takes its darkest shade and its two sub-pillars the base colour and a lighter one, so the three stand out from each other. */
+    /* Progress chart: the brand blue for the overall quality, black for the pillars (solid) and the sub-pillars (dashed). The score card
+       is coloured by grade instead (--grade-a to --grade-f). */
     --chart-quality: var(--primary-color);
-    --pillar-responsibility: #11b044;
-    --pillar-performance: #b04411;
-    --pillar-security: #b0117d;
-    --chart-responsibility: color-mix(in srgb, var(--pillar-responsibility) 62%, var(--black-color));
-    --chart-accessibility: var(--pillar-responsibility);
-    --chart-sobriety: color-mix(in srgb, var(--pillar-responsibility) 55%, var(--white-color));
-    --chart-performance: color-mix(in srgb, var(--pillar-performance) 62%, var(--black-color));
-    --chart-efficiency: var(--pillar-performance);
-    --chart-visibility: color-mix(in srgb, var(--pillar-performance) 55%, var(--white-color));
-    --chart-security: color-mix(in srgb, var(--pillar-security) 62%, var(--black-color));
-    --chart-stability: var(--pillar-security);
-    --chart-conformity: color-mix(in srgb, var(--pillar-security) 55%, var(--white-color));
+    --chart-pillar: var(--black-color);
+    --chart-sub: var(--black-color);
     --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.05), 0 4px 14px rgba(15, 23, 42, 0.06);
     --shadow-2: 0 10px 34px rgba(15, 23, 42, 0.14);
 

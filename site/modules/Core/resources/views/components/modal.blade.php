@@ -5,7 +5,7 @@
      role="dialog" aria-modal="true" @if ($title) aria-labelledby="modal-{{ $name }}" @endif>
     <div class="modal__backdrop" x-on:click="close"></div>
     <div class="modal__panel" x-trap.noscroll="open">
-        <button type="button" class="icon-btn icon-btn--sm modal__close" x-on:click="close" aria-label="{{ __('Close') }}"><x-ui::icon name="x-mark" /></button>
+        <button type="button" class="icon-btn modal__close" x-on:click="close" aria-label="{{ __('Close') }}"><x-ui::icon name="x-mark" /></button>
         @if ($title)<h2 class="modal__title" id="modal-{{ $name }}">{{ $title }}</h2>@endif
         {{ $slot }}
     </div>

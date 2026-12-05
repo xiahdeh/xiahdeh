@@ -28,8 +28,8 @@ final class ChartWindow
     /**
      * @param  list<array<string, mixed>>  $history  the engine's history of the address (finishedAt in milliseconds)
      * @param  int  $shift  how many periods back (0 = ending today)
-     * @return array{points: list<array<string, mixed>>, from: CarbonImmutable, to: CarbonImmutable, older: bool, newer: bool, custom: bool, picking: bool, invalid: bool} custom = two usable dates are
-     *                                                                                                                                                                     set; picking = the custom period is chosen (so the date fields show); invalid = dates given but start after end
+     * @return array{points: list<array<string, mixed>>, from: CarbonImmutable, to: CarbonImmutable, older: bool, newer: bool, custom: bool, range: string, picking: bool, invalid: bool} custom = two usable dates are
+     *                                                                                                                                                                                    set; picking = the custom period is chosen (so the date fields show); invalid = dates given but start after end
      */
     public static function apply(array $history, string $range, int $shift, string $from, string $to, ?string $currentKey, ?CarbonInterface $now = null): array
     {
@@ -63,6 +63,7 @@ final class ChartWindow
         return [
             'points' => $points, 'from' => $start, 'to' => $end, 'older' => $older, 'newer' => $newer,
             'custom' => $custom !== null,
+            'range' => self::range($range),
             'picking' => $range === self::CUSTOM,
             'invalid' => $range === self::CUSTOM && $custom === null && $from !== '' && $to !== '',
         ];

@@ -19,7 +19,7 @@ class ScanStepsTest extends TestCase
     /** @return array<string, string> */
     private function states(array $overrides = []): array
     {
-        return $overrides + array_fill_keys(['browser', 'page', 'greenit', 'psi_mobile', 'psi_desktop', 'security_headers', 'gemini', 'opquast', 'analysis'], 'pending');
+        return $overrides + array_fill_keys(['browser', 'page', 'greenit', 'psi_mobile', 'psi_desktop', 'security_headers', 'gemini', 'opquast'], 'pending');
     }
 
     /** @return array<string, string> */
@@ -51,10 +51,10 @@ class ScanStepsTest extends TestCase
         $this->assertSame('done', $stages['responsibility']);
         $this->assertSame('done', $stages['performance'], 'an optional tool failing does not fail the stage');
         $this->assertSame('done', $stages['security']);
-        $this->assertSame('pending', $stages['report']);
+        $this->assertSame('running', $stages['report'], 'the report is prepared once every pillar is over');
 
         $this->assertSame('error', $this->stages($this->states(['psi_mobile' => 'error', 'psi_desktop' => 'error']))['performance'], 'every tool failed');
-        $this->assertSame('running', $this->stages($this->states(['analysis' => 'running']))['report']);
+        $this->assertSame('pending', $this->stages($this->states(['psi_mobile' => 'done', 'psi_desktop' => 'done']))['report']);
         $this->assertSame(['done'], array_values(array_unique($this->stages(array_map(fn () => 'done', $this->states()), 'done'))), 'a finished scan shows every stage done');
     }
 

@@ -1,33 +1,28 @@
-{{-- PageSpeed Insights: the Core Web Vitals and friends, on mobile and on desktop. --}}
-@props(['psi'])
+{{-- PageSpeed Insights: the Core Web Vitals and friends of the device being looked at, as a plain table (the tool panel gives it its title). --}}
+@props(['psi', 'device' => 'mobile'])
 @php
     $metrics = ['lcp' => __('Largest Contentful Paint'), 'fcp' => __('First Contentful Paint'), 'tbt' => __('Total Blocking Time'), 'cls' => __('Cumulative Layout Shift'), 'si' => __('Speed Index')];
-    $devices = ['mobile' => __('Mobile'), 'desktop' => __('Desktop')];
     $state = fn (?int $score) => $score === null ? 'na' : ($score >= 90 ? 'good' : ($score >= 50 ? 'average' : 'poor'));
 @endphp
-<x-ui::card :title="__('Performance (PageSpeed Insights)')" icon="bolt">
-    <div class="stack">
-        <div class="scans__table-wrap">
-            <table class="scans__table">
-                <thead>
+<div class="stack">
+    <div class="scans__table-wrap">
+        <table class="scans__table scans__table--measures">
+            <thead>
+                <tr>
+                    <th scope="col">{{ __('Metric') }}</th>
+                    <th scope="col">{{ $device === 'desktop' ? __('Desktop') : __('Mobile') }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach ($metrics as $key => $label)
+                    @php $metric = $psi['metrics'][$device][$key] ?? null; @endphp
                     <tr>
-                        <th scope="col">{{ __('Metric') }}</th>
-                        @foreach ($devices as $label)<th scope="col">{{ $label }}</th>@endforeach
+                        <th scope="row">{{ $label }}</th>
+                        <td data-state="{{ $state($metric['score'] ?? null) }}">{{ ($metric['display'] ?? '') !== '' ? $metric['display'] : '–' }}</td>
                     </tr>
-                </thead>
-                <tbody>
-                    @foreach ($metrics as $key => $label)
-                        <tr>
-                            <th scope="row">{{ $label }}</th>
-                            @foreach ($devices as $device => $deviceLabel)
-                                @php $metric = $psi['metrics'][$device][$key] ?? null; @endphp
-                                <td data-state="{{ $state($metric['score'] ?? null) }}">{{ ($metric['display'] ?? '') !== '' ? $metric['display'] : '–' }}</td>
-                            @endforeach
-                        </tr>
-                    @endforeach
-                </tbody>
-            </table>
-        </div>
-        <p class="muted small">{{ __('Measured by Google PageSpeed Insights (Lighthouse). Green: good, orange: to improve, red: poor.') }}</p>
+                @endforeach
+            </tbody>
+        </table>
     </div>
-</x-ui::card>
+    <p class="muted small">{{ __('Measured by Google PageSpeed Insights (Lighthouse). Green: good, orange: to improve, red: poor.') }}</p>
+</div>

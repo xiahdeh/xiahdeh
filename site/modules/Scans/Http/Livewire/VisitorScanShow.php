@@ -5,38 +5,40 @@ namespace Modules\Scans\Http\Livewire;
 use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
-use Livewire\Attributes\Url;
 use Livewire\Component;
 use Modules\Core\Support\Locales;
 use Modules\Scans\Domain\Support\Engine;
 use Modules\Scans\Domain\Support\EngineException;
-use Modules\Scans\Domain\Support\ReportData;
 use Modules\Scans\Domain\Support\ReportPdf;
 use Modules\Scans\Domain\Support\ScanTags;
+use Modules\Scans\Http\Livewire\Concerns\ExploresReport;
 use Modules\Scans\Http\Livewire\Concerns\OpensRules;
 
 /**
- * The simple report of a scan, reached from the form, from the e-mail or from a link sent to a prospect: the link is the
- * scan's secret token, so only the scores and the written analysis are shown, never the technical detail. Polls only
- * while the scan runs; the person waiting can stop it.
+ * The simple analysis of a scan, reached from the form, from the e-mail or from a link sent to a prospect: the link is the
+ * scan's secret token, so the page shows the scores, the written analysis and, for each tool, the first rules only (the invitation
+ * to go further is the sticky banner). Polls only while the scan runs; the person waiting can stop it.
  */
 #[Layout('core::layouts.embed')]
 class VisitorScanShow extends Component
 {
+    use ExploresReport;
     use OpensRules;
 
     #[Locked]
     public string $token = '';
 
-    /** One sub-pillar only (an iframe made for a page about that subject): its grade and the tools that judge it. */
-    #[Url(as: 'section', except: '')]
-    public string $section = '';
+    /** The sub-pillar an iframe was made for (a page about that subject): the summary shows its grade alone. The sub-pillar being looked at (`section`) starts there. */
+    #[Locked]
+    public string $focus = '';
 
     public function mount(string $token, Engine $engine): void
     {
         $this->token = $token;
         // Unknown token => 404 right away.
         abort_if($this->fetch($engine)['scan'] === null, 404);
+        $this->normalizeExplorer();
+        $this->focus = $this->section;
     }
 
     public function downloadPdf(ReportPdf $pdf, Engine $engine)
@@ -108,18 +110,15 @@ class VisitorScanShow extends Component
         }
 
         $report = $data['report'] ?? [];
-        $section = in_array($this->section, ReportData::SUB_PILLARS, true) ? $this->section : null;
-        $toolNames = $section === null ? ReportData::TOOL_ORDER : ReportData::toolsOf($section);
-        $tools = $report === [] ? [] : array_values(array_filter(array_map(fn (string $t) => ReportData::tool($report, $t, $section, app()->getLocale()), $toolNames)));
         // Only the rules the page lists can be opened, whatever the address says.
-        $shownKeys = collect($tools)->flatMap(fn (array $t) => array_column(array_slice(array_values(array_filter($t['rules'], fn (array $r) => $r['status'] !== 'passed')), 0, ScanShow::SIMPLE_LIMIT), 'key'))->all();
+        ['tools' => $tools, 'selected' => $selected, 'shownKeys' => $shownKeys] = $this->explore($report, app()->getLocale(), self::SIMPLE_LIMIT);
 
         return view('scans::livewire.visitor-scan-show', [
             'scan' => $scan,
             'position' => $data['position'],
             'report' => $report,
             'tools' => $tools,
-            'focus' => $section,
+            'selected' => $selected,
             'detail' => $report === [] ? null : $this->openedRule($report, $shownKeys, app()->getLocale()),
             'history' => $data['history'],
             'tags' => ScanTags::for($scan, false, null, is_string($report['engineVersion'] ?? null) ? $report['engineVersion'] : null),

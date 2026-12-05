@@ -140,21 +140,22 @@ class ScansTest extends TestCase
         $this->assertStringContainsString('Analysis in progress', $html);
     }
 
-    public function test_a_finished_scan_shows_hexagon_grades_and_stops_polling(): void
+    public function test_a_finished_scan_shows_grade_tags_and_stops_polling(): void
     {
         Http::fake(['engine.test/v1/scans/*' => Http::response(['scan' => $this->scan(), 'report' => []])]);
 
         $html = $this->actingAs(UserFactory::new()->admin()->create())->get(route('scans.show', ['id' => self::ID]))->assertOk()->getContent();
 
-        $this->assertStringContainsString('scans__letter--b" aria-label="Grade B"', $html);   // quality 82 => B
-        $this->assertStringContainsString('scans__letter--e" aria-label="Grade E"', $html);   // stability 35 => E
-        $this->assertSame(9, substr_count($html, 'class="scans__donut-track'), 'one track per arc: 3 pillars + 6 sub-pillars');
-        $this->assertStringContainsString('stroke-dasharray="', $html);
+        $this->assertStringContainsString('Grade B, 82%', $html);   // quality 82 => B
+        $this->assertStringContainsString('Grade E, 35%', $html);   // stability 35 => E
+        $this->assertSame(9, substr_count($html, 'class="scans__radar-axis'), 'one point per pillar and sub-pillar');
+        $this->assertStringContainsString('scans__radar-hub', $html);   // the quality sits in the centre
+        $this->assertStringContainsString("wire:click=\"setSection('stability')\"", $html);   // a sub-pillar of the list opens its details
         $this->assertStringNotContainsString('scans__summary--stack', $html);
         $this->assertStringNotContainsString('wire:poll.3s', $html);   // the bell polls on its own, slowly
     }
 
-    /** @return array<string, mixed> a report with the tools the simple report lists */
+    /** @return array<string, mixed> a report with the tools the sub-pillars list */
     private function report(): array
     {
         $axe = array_map(fn (int $i) => ['id' => "rule-$i", 'status' => 'failed', 'impact' => 'serious', 'title' => "Axe failed rule $i", 'url' => 'https://dequeuniversity.com/rules/axe/4.11/x', 'count' => 2, 'items' => [['target' => '#a', 'html' => '<img src="x">']]], range(1, 7));
@@ -175,31 +176,44 @@ class ScansTest extends TestCase
         ], 'errors' => ['gemini' => 'Gemini : HTTP 503']];
     }
 
-    public function test_the_simple_report_lists_the_first_five_points_of_each_tool_and_the_booking_banner(): void
+    public function test_a_client_sees_five_rules_per_list_and_the_booking_banner_when_looking_into_a_sub_pillar(): void
     {
         Http::fake(['engine.test/v1/scans/*' => Http::response(['scan' => $this->scan(), 'report' => $this->report()])]);
+        $admin = UserFactory::new()->admin()->create();
+        $show = fn (array $query) => $this->actingAs($admin)->get(route('scans.show', ['id' => self::ID, 'client' => 1] + $query))->assertOk()->getContent();   // an administrator looking as a client
 
-        $html = $this->actingAs(UserFactory::new()->admin()->create())->get(route('scans.show', ['id' => self::ID]))->assertOk()->getContent();
+        $overview = $show([]);
+        $this->assertStringContainsString('href="https://meet.brevo.com/xiahdeh"', $overview);                // the sticky banner
+        $this->assertStringContainsString('Need to improve the quality of your website?', $overview);
+        $this->assertStringContainsString('Analysis details', $overview);
+        $this->assertStringNotContainsString('Axe failed rule 6', $overview);                                  // nothing is open: no grey box, no tool (the action plan only names the first five unmet rules)
+        $this->assertStringNotContainsString('Select a sub-pillar', $overview);
+        $this->assertStringContainsString('aria-haspopup="dialog"', $overview);                              // a sub-pillar opens a sheet
+        $this->assertStringNotContainsString('scans__sheet', $overview);
 
-        $this->assertStringContainsString('EcoIndex', $html);                     // EcoIndex shows its measurements, not a rule list
-        $this->assertStringContainsString('1,470', $html);                          // DOM elements, locale-formatted
-        $this->assertStringContainsString('grade__hex--d', $html);                  // EcoIndex "D"
+        $axe = $show(['section' => 'accessibility', 'outil' => 'axe']);
+        $this->assertStringContainsString('scans__sheet', $axe);                                               // the full-screen sheet of the sub-pillar
+        $this->assertStringContainsString('wire:click="closeSection"', $axe);
         foreach (range(1, 5) as $i) {
-            $this->assertStringContainsString("Axe failed rule $i", $html);
+            $this->assertStringContainsString("Axe failed rule $i", $axe);
         }
-        $this->assertStringNotContainsString('Axe failed rule 6', $html);          // only the first five
-        $this->assertStringContainsString('scans__ring-part--failed', $html);        // the ring beside each hexagon...
-        $this->assertStringContainsString('1 respected', $html);                       // ...read as a sentence, with its total
-        $this->assertStringContainsString('Other points can be improved.', $html);   // an invitation, not a number
-        $this->assertStringNotContainsString('2 other points', $html);
-        $this->assertStringContainsString('href="https://meet.brevo.com/xiahdeh"', $html);
-        $this->assertStringNotContainsString('Passed rule', $html);
-        $this->assertStringContainsString('Limit the number of CSS', $html);        // GreenIT rule 35, English title
-        $this->assertStringContainsString('The label of each link is present in the source code', $html); // Opquast rule 136
-        $this->assertStringNotContainsString('Eliminate non-essential features', $html);                 // a skipped rule is not listed
-        $this->assertStringContainsString('Need help to improve the quality of your website?', $html);
-        $this->assertStringNotContainsString('The AI reading of the page failed', $html); // that notice only shows in the full report
-        $this->assertStringNotContainsString('HTTP 503', $html);                    // the technical error stays in the engine
+        $this->assertStringNotContainsString('Axe failed rule 6', $axe);                                       // only the first five
+        $this->assertStringContainsString('You are limited to 5 items per category.', $axe);               // the dashed note
+        $this->assertStringContainsString('scans__ring-part--failed', $axe);                                   // the ring beside the grade tag...
+        $this->assertStringContainsString('1 respected', $axe);                                                 // ...read as a sentence, with its total
+        $this->assertStringNotContainsString('Passed rule', $axe);
+        $this->assertStringContainsString("setFilter('passed')", $axe);                // the same filters for everybody
+        $this->assertStringNotContainsString('The AI reading of the page failed', $axe);
+        $this->assertStringNotContainsString('HTTP 503', $axe);                                                // the technical error stays in the engine
+
+        $this->assertStringContainsString('Passed rule', $show(['section' => 'accessibility', 'outil' => 'axe', 'filtre' => 'passed']));
+        $this->assertStringContainsString('The label of each link is present in the source code', $show(['section' => 'accessibility', 'outil' => 'opquast']));   // Opquast rule 136
+        $greenit = $show(['section' => 'sobriety', 'outil' => 'greenit']);
+        $this->assertStringContainsString('Limit the number of CSS', $greenit);                                // GreenIT rule 35, English title
+        $this->assertStringNotContainsString('Eliminate non-essential features', $greenit);                    // a skipped rule is not listed
+        $eco = $show(['section' => 'sobriety', 'outil' => 'ecoindex']);
+        $this->assertStringContainsString('1,470', $eco);                                                       // DOM elements, locale-formatted
+        $this->assertStringContainsString('D • 43%', $eco);                                                     // EcoIndex "D" as a tag
     }
 
     public function test_a_rule_opens_in_the_side_panel_with_its_explanation_and_the_site_content_is_escaped(): void
@@ -208,44 +222,80 @@ class ScansTest extends TestCase
         $admin = UserFactory::new()->admin()->create();
 
         Livewire::actingAs($admin)->test(ScanShow::class, ['id' => self::ID])
-            ->assertDontSee('role="dialog"', false)
+            ->assertDontSee('aria-labelledby="rule-title"', false)
             ->call('openRule', 'opquast:136')
-            ->assertSee('role="dialog"', false)
+            ->assertSee('aria-labelledby="rule-title"', false)
             ->assertSee('Objectives')
-            ->assertSee('AI only')
+            ->assertSee('AI')
             ->assertSee('Lien sans &lt;b&gt;intitulé&lt;/b&gt;', false)
             ->assertDontSee('<b>intitulé</b>', false)
             ->assertSee('href="https://checklists.opquast.com/', false)
-            ->call('closeRule')->assertDontSee('role="dialog"', false)
+            ->call('closeRule')->assertDontSee('aria-labelledby="rule-title"', false)
             ->call('openRule', 'axe:rule-2')->assertSee('Axe failed rule 2')->assertSee('href="https://dequeuniversity.com/rules/axe/4.11/x"', false)
             ->call('openRule', 'greenit:35')->assertSee('Measured')->assertSee('13 (10)');
     }
 
-    public function test_only_rules_the_page_shows_can_be_opened_in_the_simple_report(): void
+    public function test_only_rules_the_page_shows_can_be_opened_by_a_client(): void
     {
         Http::fake(['engine.test/v1/scans/*' => Http::response(['scan' => $this->scan(), 'report' => $this->report()])]);
 
         Livewire::actingAs(UserFactory::new()->admin()->create())->test(ScanShow::class, ['id' => self::ID])
-            ->call('openRule', 'axe:rule-6')->assertDontSee('role="dialog"', false)            // the 6th one is not listed
-            ->call('openRule', 'axe:rule-5')->assertSee('role="dialog"', false)
-            ->call('openRule', 'nope:1')->assertDontSee('role="dialog"', false)
-            ->call('openRule', 'axe:../../etc')->assertDontSee('role="dialog"', false);
+            ->call('toggleClientView')->assertSet('clientView', true)
+            ->call('openRule', 'axe:rule-5')->assertDontSee('aria-labelledby="rule-title"', false)            // nothing is open yet: no rule is listed
+            ->call('setSection', 'accessibility')->call('setTool', 'axe')
+            ->call('openRule', 'axe:rule-6')->assertDontSee('aria-labelledby="rule-title"', false)            // the 6th one is not listed
+            ->call('openRule', 'axe:rule-5')->assertSee('aria-labelledby="rule-title"', false)
+            ->call('openRule', 'nope:1')->assertDontSee('aria-labelledby="rule-title"', false)
+            ->call('openRule', 'axe:../../etc')->assertDontSee('aria-labelledby="rule-title"', false);
     }
 
-    public function test_the_full_report_is_for_administrators_and_goes_from_sub_pillar_to_tool_to_rule(): void
+    public function test_the_rules_a_tool_could_not_judge_are_listed_under_their_own_filter_and_the_side_panel_tags_them(): void
+    {
+        Http::fake(['engine.test/v1/scans/*' => Http::response(['scan' => $this->scan(), 'report' => $this->report()])]);
+
+        $page = Livewire::actingAs(UserFactory::new()->admin()->create())->test(ScanShow::class, ['id' => self::ID])
+            ->call('setSection', 'sobriety')->call('setTool', 'greenit');
+
+        $page->assertSee('Unmet rules')->assertSee('Met rules')->assertSee('Unassessed rules')
+            ->assertSee(' not evaluated')->assertSee('1 not respected')->assertSee('1 respected')
+            ->assertSee(Catalog::for('greenit', 'en')['rules'][35])->assertDontSee(Catalog::for('greenit', 'en')['rules'][1]);
+        $page->call('setFilter', 'neutral')->assertSee(Catalog::for('greenit', 'en')['rules'][1])->assertSee('data-status="neutral"', false)->assertDontSee('data-status="failed"', false);   // the action plan names rule 35 as a tag: look at the status dots
+        $page->call('setFilter', 'all')->assertSee(Catalog::for('greenit', 'en')['rules'][1])->assertSee('data-status="failed"', false)->assertSee('data-status="passed"', false);
+        // The singular tag is the one of the side panel, not of the list.
+        $page->call('openRule', 'greenit:1')->assertSee('Not evaluated');
+        $page->call('openRule', 'greenit:35')->assertSee('Not respected');
+        $page->call('openRule', 'greenit:32')->assertSee('Respected');
+    }
+
+    public function test_the_pagespeed_measures_are_shown_to_a_client_too(): void
+    {
+        $report = $this->report();
+        $report['tools']['pagespeedinsights'] = ['scores' => ['mobile' => ['performance' => 70], 'desktop' => ['performance' => 90]], 'metrics' => ['mobile' => ['lcp' => ['display' => '3,1 s', 'score' => 60]]], 'rules' => ['mobile' => [], 'desktop' => []]];
+        Http::fake(['engine.test/v1/scans/*' => Http::response(['scan' => $this->scan(), 'report' => $report])]);
+
+        Livewire::actingAs(UserFactory::new()->admin()->create())->test(ScanShow::class, ['id' => self::ID])
+            ->call('toggleClientView')->assertSet('clientView', true)
+            ->call('setSection', 'efficiency')->call('setTool', 'pagespeed')
+            ->assertSee('Largest Contentful Paint')->assertSee('3,1 s')->assertSee('Measured by Google PageSpeed Insights');
+    }
+
+    public function test_an_administrator_sees_every_rule_and_can_look_as_a_client_while_a_member_always_does(): void
     {
         $member = UserFactory::new()->create();
         Http::fake(['engine.test/v1/scans/*' => Http::response(['scan' => $this->scan(overrides: ['owner' => (string) $member->id]), 'report' => $this->report()])]);
 
-        Livewire::actingAs($member)->test(ScanShow::class, ['id' => self::ID])->assertDontSee('Full report')->call('setView', 'complete')->assertSet('view', 'simple');
+        Livewire::actingAs($member)->test(ScanShow::class, ['id' => self::ID])
+            ->assertDontSee('Simplified view')->call('toggleClientView')->assertSet('clientView', false)
+            ->call('setSection', 'accessibility')->assertSee('Axe failed rule 5')->assertDontSee('Axe failed rule 6')->assertSee('Need to improve the quality of your website?');
 
         $component = Livewire::actingAs(UserFactory::new()->admin()->create())->test(ScanShow::class, ['id' => self::ID])
-            ->assertSee('Full report')
-            ->call('setView', 'complete')->assertSet('view', 'complete')
-            ->assertSee('Select a sub-pillar')
-            ->call('setSection', 'accessibility')->assertSee('An accessible website is a usable website.')->assertSee('Axe failed rule 6')   // every rule, not only five
-            ->call('setTool', 'opquast')->assertSee('The label of each link is present in the source code')->assertDontSee('Axe failed rule 1')
-            ->call('setFilter', 'passed')->assertSee(Catalog::for('opquast', 'en')['rules'][130]);
+            ->assertSee('Simplified view')->assertDontSee('Need to improve the quality of your website?')   // no banner for the administrator
+            ->call('setSection', 'accessibility')->assertSet('section', 'accessibility')->assertSee('An accessible website is a usable website.')->assertSee('Axe failed rule 6')   // every rule, not only five
+            ->call('closeSection')->assertSet('section', '')
+            ->call('setSection', 'accessibility')->call('setTool', 'opquast')->assertSee('The label of each link is present in the source code')->assertDontSee('Axe failed rule 6')
+            ->call('setFilter', 'passed')->assertSee(Catalog::for('opquast', 'en')['rules'][130])
+            ->call('toggleClientView')->assertSet('clientView', true)->assertSee('Leave the simplified view')->assertSee('Need to improve the quality of your website?')
+            ->call('setTool', 'axe')->call('setFilter', 'failed')->assertSee('Axe failed rule 5')->assertDontSee('Axe failed rule 6');
         $component->call('setSection', 'bogus')->assertSet('section', '')->call('setTool', 'bogus')->assertSet('tool', '')->call('setFilter', 'bogus')->assertSet('filter', 'failed');
     }
 
@@ -259,13 +309,13 @@ class ScansTest extends TestCase
 
         $html = $this->actingAs(UserFactory::new()->admin()->create())->get(route('scans.show', ['id' => self::ID]))->assertOk()->getContent();
 
-        $this->assertStringContainsString('Progress over time', $html);
+        $this->assertStringContainsString('Analysis history', $html);
         $this->assertStringContainsString('<svg viewBox="0 0 560', $html);                      // the chart
         $this->assertStringContainsString('scans__chart-line--quality', $html);
         $this->assertSame(3, substr_count($html, 'class="scans__chart-hit"'), 'one clickable point per analysis');
         $this->assertStringContainsString('class="scans__tip', $html);                          // the box a point opens
         $this->assertSame(10, substr_count($html, 'class="scans__legend-btn"'), 'quality, 3 pillars and 6 sub-pillars: each entry shows or hides its line');
-        $this->assertStringContainsString('--chart-accessibility', $html);                    // the sub-pillars are drawn too
+        $this->assertStringContainsString('scans__chart-line--accessibility', $html);                    // the sub-pillars are drawn too
         $this->assertStringContainsString('class="dropdown__panel scans__switch"', $html);     // the header button lists the analyses of the address...
         $this->assertStringContainsString('href="'.route('scans.show', ['id' => $older['id']]).'"', $html);   // ...each opens that analysis
         $this->assertStringContainsString('aria-current="page"', $html);
@@ -291,7 +341,7 @@ class ScansTest extends TestCase
     {
         Http::fake(['engine.test/v1/scans/*' => Http::response(['scan' => $this->scan(), 'report' => [], 'history' => [['id' => self::ID, 'finishedAt' => 1_795_000_060_000, 'scores' => $this->scan()['scores']]]])]);
 
-        $this->actingAs(UserFactory::new()->admin()->create())->get(route('scans.show', ['id' => self::ID]))->assertOk()->assertDontSee('Progress over time');
+        $this->actingAs(UserFactory::new()->admin()->create())->get(route('scans.show', ['id' => self::ID]))->assertOk()->assertDontSee('Analysis history');
     }
 
     public function test_the_header_has_the_pin_and_delete_buttons_and_they_act_on_this_analysis(): void

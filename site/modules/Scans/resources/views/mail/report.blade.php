@@ -11,16 +11,16 @@
 @else
 {!! $qualityBlock !!}
 
-{!! $pillarsBlock !!}
-
 **{{ \Modules\Scans\Domain\Support\Grade::verdict($scores['quality'] ?? null) }}**
 
-@if ($summary)
-{{ \Modules\Core\Support\MailText::plain($summary) }}
+{!! $detailsBlock !!}
+
+@if ($trendBlock)
+{!! $trendBlock !!}
 
 @endif
-@if ($actionsBlock)
-{!! $actionsBlock !!}
+@if ($planBlock)
+{!! $planBlock !!}
 
 @endif
 @endif

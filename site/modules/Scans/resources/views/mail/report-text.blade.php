@@ -7,18 +7,26 @@
 @if ($failed)
 {!! __('The analysis did not succeed this time. Nothing is wrong with your request: you can start it again.') !!}
 @else
-{!! __('Overall quality') !!} : {!! \Modules\Scans\Domain\Support\Grade::letter($scores['quality'] ?? null) ?? '–' !!} ({!! $scores['quality'] ?? '–' !!}/100)
+{!! __('Overall quality') !!} : {!! \Modules\Scans\Domain\Support\Grade::letter($scores['quality'] ?? null) ?? '–' !!} ({!! $scores['quality'] ?? '–' !!}%)
 
 {!! \Modules\Scans\Domain\Support\Grade::verdict($scores['quality'] ?? null) !!}
-@if ($summary)
-{!! $summary !!}
-@endif
-@if (count($actions))
 
-{!! __('Your first actions') !!} :
-@foreach (array_slice($actions, 0, 3) as $i => $action)
-{!! $i + 1 !!}. {!! $action['title'] ?? '' !!} - {!! $action['why'] ?? '' !!}
+{!! __('Analysis details') !!} :
+@foreach (\Modules\Scans\Domain\Support\ChartSeries::all() as $series)
+@if ($series['key'] !== 'quality')
+{!! $series['label'] !!} : {!! $scores[$series['key']] ?? '–' !!}% {!! \Modules\Scans\Domain\Support\Grade::letter($scores[$series['key']] ?? null) !!}
+@endif
 @endforeach
+@if (count($history) > 1)
+
+{!! __('Analysis history') !!} :
+@foreach (array_slice($history, -\Modules\Scans\Domain\Support\HistoryImage::MAX_POINTS) as $point)
+{!! \Modules\Core\Support\Format::date(\Modules\Core\Support\Format::moment((int) $point['finishedAt']), 'j M Y') !!} : {!! $point['scores']['quality'] ?? '–' !!}%
+@endforeach
+@endif
+@if ($plan)
+
+@include('scans::mail.plan-text', ['plan' => $plan])
 @endif
 @endif
 
