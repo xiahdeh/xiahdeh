@@ -33,13 +33,13 @@
     @else
         @if ($tool['total'] > 0)
             <div class="scans__tool-stats">
+                <x-scans::rule-ring :passed="$tool['passed']" :failed="$tool['failed']" :average="$tool['average']" :neutral="$tool['neutral']" />
                 <p class="scans__counts">
                     <strong>{{ trans_choice(':count rule analysed|:count rules analysed', $tool['total']) }}</strong>
                     <span class="scans__count" data-tone="passed">{{ __(':count respected', ['count' => $tool['passed']]) }}</span>
                     <span class="scans__count" data-tone="failed">{{ __(':count not respected', ['count' => $notRespected]) }}</span>
                     @if ($tool['neutral'] > 0)<span class="scans__count" data-tone="neutral">{{ __(':count not evaluated', ['count' => $tool['neutral']]) }}</span>@endif
                 </p>
-                <x-scans::rule-ring :passed="$tool['passed']" :failed="$tool['failed']" :average="$tool['average']" :neutral="$tool['neutral']" />
             </div>
         @endif
 

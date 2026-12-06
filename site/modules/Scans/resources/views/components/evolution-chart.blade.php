@@ -16,8 +16,8 @@
     $at = fn (array $p) => Format::moment((int) $p['finishedAt']);
     // Two analyses on the same day: the axis shows the hour too.
     $sameDay = collect($points)->map(fn ($p) => $at($p)->format('Y-m-d'))->unique()->count() < $n;
-    $date = fn (array $p) => Format::date($at($p), $sameDay ? 'j M, H:i' : 'j M Y');
-    $long = fn (array $p) => Format::date($at($p), 'j F Y, H:i');
+    $date = fn (array $p) => $sameDay ? Format::shortDay($at($p)).' '.Format::date($at($p), 'H:i') : Format::shortDate($at($p));
+    $long = fn (array $p) => Format::dateTime($at($p));
     $key = fn (array $p) => $p['id'] ?? $p['token'] ?? null;
     $interactive = $links !== null;
     $description = collect($points)->map(fn ($p) => $long($p).' : '.($p['scores']['quality'] ?? '–').'%')->implode(' ; ');
@@ -74,7 +74,7 @@
                 @if ($value !== null)
                     <div id="tip-{{ $i }}" hidden role="group" aria-label="{{ $long($p) }}" class="scans__tip">
                         <strong class="scans__tip-title">{{ $long($p) }}</strong>
-                        @if ($before)<p class="scans__tip-note">{{ __('Change since the analysis of :date', ['date' => $date($before)]) }}</p>@endif
+                        @if ($before)<p class="scans__tip-note">{{ __('Change since the analysis of :date', ['date' => $long($before)]) }}</p>@endif
                         <dl>
                             @foreach ($series as $s)
                                 @if (isset($p['scores'][$s['key']]))
@@ -84,7 +84,7 @@
                                         $tint = strtolower($letter ?? 'na');
                                         $move = $before && isset($before['scores'][$s['key']]) ? $score - $before['scores'][$s['key']] : null;
                                     @endphp
-                                    <div @class(['is-quality' => $s['family'] === 'quality', 'is-pillar' => $s['family'] !== 'quality' && ! $s['sub'], 'is-sub' => $s['sub']])><dt>{{ $s['label'] }}</dt><dd><x-scans::grade-tag :score="$score" :class="$s['sub'] ? 'scans__chip--plain' : ''" /> @if ($move !== null) <span @class(['scans__tip-delta', 'scans__delta--up' => $move > 0, 'scans__delta--down' => $move < 0, 'scans__delta--same' => $move === 0])>{{ $move > 0 ? '+'.$move : ($move < 0 ? '−'.abs($move) : '=') }}</span>@endif</dd></div>
+                                    <div @class(['is-quality' => $s['family'] === 'quality', 'is-pillar' => $s['family'] !== 'quality' && ! $s['sub'], 'is-sub' => $s['sub']])><dt>{{ $s['label'] }}</dt><dd><x-scans::grade-tag :score="$score" /> @if ($move !== null) <span @class(['scans__tip-delta', 'scans__delta--up' => $move > 0, 'scans__delta--down' => $move < 0, 'scans__delta--same' => $move === 0])>{{ Grade::move($move) }}</span>@endif</dd></div>
                                 @endif
                             @endforeach
                         </dl>

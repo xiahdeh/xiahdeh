@@ -341,6 +341,14 @@ test('plannings : création avec valeurs par défaut, validation, isolation, mod
   const patched = await call(`/v1/schedules/${schedule.id}`, { method: 'PATCH', body: { frequency: 'weekly', day: 3, time: '06:30', active: false }, key: keys.client }).then(r => r.json());
   assert.deepEqual([patched.frequency, patched.day, patched.time, patched.active, patched.nextRunAt], ['weekly', 3, '06:30', false, null]);
   assert.equal((await call(`/v1/schedules/${schedule.id}`, { method: 'PATCH', body: { frequency: 'monthly', day: 40 }, key: keys.client })).status, 400);
+  const startsAt = Date.now() + 86_400_000;
+  const limited = await call(`/v1/schedules/${schedule.id}`, { method: 'PATCH', body: { startsAt, endsAt: startsAt + 7 * 86_400_000, active: true }, key: keys.client }).then(r => r.json());
+  assert.deepEqual([limited.startsAt, limited.endsAt - limited.startsAt], [startsAt, 7 * 86_400_000]);
+  assert.ok(limited.nextRunAt >= startsAt, 'rien avant le début');
+  for (const body of [{ endsAt: startsAt - 1 }, { startsAt: 'demain' }, { endsAt: 12 }]) {
+    assert.equal((await call(`/v1/schedules/${schedule.id}`, { method: 'PATCH', body, key: keys.client })).status, 400, JSON.stringify(body));
+  }
+  assert.equal((await call(`/v1/schedules/${schedule.id}`, { method: 'PATCH', body: { startsAt: null, endsAt: null }, key: keys.client }).then(r => r.json())).endsAt, null);
 
   const run = await post(`/v1/schedules/${schedule.id}/run`, {}, keys.client);
   assert.equal(run.status, 202);

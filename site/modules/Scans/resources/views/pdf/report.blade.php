@@ -6,11 +6,12 @@
 
     $scores = $scan['scores'] ?? [];
     $quality = $scores['quality'] ?? null;
-    $hex = fn (?int $score, string $size = '') => '<span class="hex hex--'.strtolower(Grade::letter($score) ?? 'na').($size ? " hex--$size" : '').'">'.(Grade::letter($score) ?? '–').'</span>';
+    // A score is always a tag: the letter and the percentage on the colour of the grade.
+    $gtag = fn (?int $score, string $size = '') => '<span class="gtag gtag--'.strtolower(Grade::letter($score) ?? 'na').($size ? " gtag--$size" : '').'">'.(Grade::letter($score) ?? '–').($score !== null ? ' • '.$score.'%' : '').'</span>';
     $pillarLabels = Pillars::labels(['responsibility', 'performance', 'security']);
     $pillarText = ['responsibility' => __('Accessible and sober'), 'performance' => __('Efficient and visible'), 'security' => __('Stable and compliant')];
     $subLabels = Pillars::labels(['accessibility', 'sobriety', 'efficiency', 'visibility', 'stability', 'conformity']);
-    $date = Format::date(Format::moment($scan['finishedAt'] ?? $scan['createdAt'] ?? now()->getTimestampMs()), 'j F Y');
+    $date = Format::shortDate(Format::moment($scan['finishedAt'] ?? $scan['createdAt'] ?? now()->getTimestampMs()));
     $evolutionRows = Pillars::labels(['quality', 'responsibility', 'performance', 'security']);
 @endphp
 <!DOCTYPE html>
@@ -28,7 +29,7 @@
     <p class="cover__site">{{ $scan['url'] }}</p>
     <ul class="cover__tags">@foreach ($tags as $tag)<li>{{ $tag['text'] }}</li>@endforeach</ul>
     <div class="cover__grade">
-        <div>{!! $hex($quality, 'lg') !!}<span class="score">{{ $quality !== null ? $quality.'%' : '' }}</span></div>
+        {!! $gtag($quality, 'lg') !!}
         <p class="cover__verdict">{{ Grade::verdict($quality) }}</p>
     </div>
     <div class="cover__foot"><span>{{ config('xiahdeh.name') }} · {{ parse_url((string) config('xiahdeh.site_url'), PHP_URL_HOST) }}</span><span>{{ config('xiahdeh.support_email') }}</span></div>
@@ -43,12 +44,12 @@
                 <div class="card">
                     <div class="pillar__head">
                         <div><h3>{{ $pillarLabels[$pillar] }}</h3><p>{{ $pillarText[$pillar] }}</p></div>
-                        <div>{!! $hex($scores[$pillar] ?? null) !!}<span class="score">{{ isset($scores[$pillar]) ? $scores[$pillar].'%' : '' }}</span></div>
+                        {!! $gtag($scores[$pillar] ?? null) !!}
                     </div>
                     @foreach ($subs as $sub)
                         <div class="sub">
                             <strong>{{ $subLabels[$sub] }}</strong>
-                            <div>{!! $hex($scores[$sub] ?? null, 'sm') !!}<span class="score">{{ isset($scores[$sub]) ? $scores[$sub] : '' }}</span></div>
+                            {!! $gtag($scores[$sub] ?? null, 'sm') !!}
                         </div>
                     @endforeach
                 </div>
@@ -68,7 +69,7 @@
             <div class="card">
                 <x-scans::evolution-chart :history="$history" :current="$currentKey" />
                 @if ($previous)
-                    <p class="muted">{{ __('Change since the analysis of :date.', ['date' => Format::date(Format::moment($previous['finishedAt']), 'j F Y')]) }}</p>
+                    <p class="muted">{{ __('Change since the analysis of :date.', ['date' => Format::shortDate(Format::moment($previous['finishedAt']))]) }}</p>
                     <ul class="evolution">
                         @foreach ($evolutionRows as $key => $label)
                             @php
@@ -78,8 +79,8 @@
                             @endphp
                             <li>
                                 <strong>{{ $label }}</strong>
-                                <span class="values">{!! $hex($before, 'sm') !!} → {!! $hex($now, 'sm') !!}</span>
-                                <span @class(['up' => $delta > 0, 'down' => $delta < 0])>@if ($delta === null)@elseif ($delta === 0){{ __('Unchanged') }}@else{{ $delta > 0 ? '▲ +'.$delta : '▼ −'.abs($delta) }} {{ __('points') }}@endif</span>
+                                <span class="values">{!! $gtag($before, 'sm') !!} → {!! $gtag($now, 'sm') !!}</span>
+                                <span @class(['up' => $delta > 0, 'down' => $delta < 0])>@if ($delta === null)@elseif ($delta === 0){{ __('Unchanged') }}@else{{ ($delta > 0 ? '▲ ' : '▼ ').\Modules\Scans\Domain\Support\Grade::move($delta) }}@endif</span>
                             </li>
                         @endforeach
                     </ul>
@@ -120,7 +121,7 @@
                 <div class="card tool">
                     <div class="tool__head">
                         <div><h3>{{ $info['name'] }}</h3><p>{{ $info['text'] }}</p></div>
-                        <div>{!! $hex($tool['score'], 'sm') !!}<span class="score">{{ $tool['score'] !== null ? $tool['score'].'%' : '' }}</span></div>
+                        {!! $gtag($tool['score'], 'sm') !!}
                     </div>
                     @if ($tool['key'] === 'ecoindex')
                         @php $eco = $report['tools']['ecoindex']; @endphp

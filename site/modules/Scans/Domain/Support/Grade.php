@@ -8,6 +8,16 @@ final class Grade
     /** The grade colours for places that cannot read the CSS tokens (e-mails). Keep in step with --grade-* in 01-tokens.css. */
     private const COLORS = ['A' => '#15803d', 'B' => '#4d7c0f', 'C' => '#a16207', 'D' => '#c2410c', 'E' => '#b91c1c', 'F' => '#7f1d1d'];
 
+    /** A change of score for display, always in percent: "+4%", "−3%", "=" when nothing moved. */
+    public static function move(int $value): string
+    {
+        return match (true) {
+            $value > 0 => '+'.$value.'%',
+            $value < 0 => '−'.abs($value).'%',
+            default => '=',
+        };
+    }
+
     public static function color(?string $letter): string
     {
         return self::COLORS[$letter] ?? '#64748b';

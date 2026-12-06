@@ -271,6 +271,13 @@ export function createRouter({ store, schedules, scheduler, queue, outbox, rende
 
   // ---- Schedules: recurring scans whose report is e-mailed to `recipients`. ------------------------------------------
 
+  /** A date given in milliseconds: `fallback` when absent, null to clear it, undefined when it is not a plausible instant (2020 to 2100). */
+  const parseInstant = (value, fallback) => {
+    if (value === undefined) return fallback;
+    if (value === null) return null;
+    return Number.isInteger(value) && value >= 1577836800000 && value <= 4102444800000 ? value : undefined;
+  };
+
   /** Validates the body of a creation (`current` = null) or an update; returns the fields to store or `{ error }`. */
   async function readSchedule(body, current = null) {
     const input = body ?? {};
@@ -280,6 +287,10 @@ export function createRouter({ store, schedules, scheduler, queue, outbox, rende
     if (recipients === null) return { error: 'invalid_recipients' };
     if (input.locale !== undefined && !LOCALES.has(input.locale)) return { error: 'invalid_locale' };
     if (input.active !== undefined && typeof input.active !== 'boolean') return { error: 'invalid_active' };
+    const startsAt = parseInstant(input.startsAt, current?.startsAt ?? null);
+    const endsAt = parseInstant(input.endsAt, current?.endsAt ?? null);
+    if (startsAt === undefined) return { error: 'invalid_start' };
+    if (endsAt === undefined || (endsAt !== null && startsAt !== null && endsAt <= startsAt)) return { error: 'invalid_end' };
 
     const name = input.name === undefined ? current?.name : String(input.name).trim();
     if (!name || name.length > 80) return { error: 'invalid_name' };
@@ -306,6 +317,7 @@ export function createRouter({ store, schedules, scheduler, queue, outbox, rende
       recipients: recipients ?? current?.recipients ?? [],
       locale: input.locale ?? current?.locale ?? 'fr',
       active: input.active ?? current?.active ?? true,
+      startsAt, endsAt,
     };
   }
 

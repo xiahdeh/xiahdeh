@@ -29,7 +29,7 @@
 
 {!! __('Analysis history') !!} :
 @foreach (array_slice($history, -\Modules\Scans\Domain\Support\HistoryImage::MAX_POINTS) as $point)
-{!! \Modules\Core\Support\Format::date(\Modules\Core\Support\Format::moment((int) $point['finishedAt']), 'j M Y') !!} : {!! $point['scores']['quality'] ?? '–' !!}%
+{!! \Modules\Core\Support\Format::shortDate(\Modules\Core\Support\Format::moment((int) $point['finishedAt'])) !!} : {!! $point['scores']['quality'] ?? '–' !!}%
 @endforeach
 @endif
 @if ($plan)

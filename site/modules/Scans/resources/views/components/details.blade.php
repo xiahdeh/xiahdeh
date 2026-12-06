@@ -65,22 +65,19 @@
         <ul class="scans__scorelist">
             <li>
                 <div class="scans__scorerow scans__scorerow--quality">
-                    <strong>{{ $labels['quality'] }}</strong>
-                    <x-scans::grade-tag :score="$scores['quality'] ?? null" />
+                    <span class="scans__scorehead"><strong>{{ $labels['quality'] }}</strong><x-scans::grade-tag :score="$scores['quality'] ?? null" /></span>
                 </div>
             </li>
             @foreach (ChartSeries::PILLARS as $pillar => $subs)
                 <li>
-                    <div class="scans__scorerow">
-                        <span class="scans__scorename"><strong>{{ $labels[$pillar] }}</strong><span class="scans__scorename-text">{{ Pillars::description($pillar) }}</span></span>
-                        <x-scans::grade-tag :score="$scores[$pillar] ?? null" />
+                    <div class="scans__scorerow scans__scorerow--pillar">
+                        <span class="scans__scorename"><span class="scans__scorehead"><strong>{{ $labels[$pillar] }}</strong><x-scans::grade-tag :score="$scores[$pillar] ?? null" /></span><span class="scans__scorename-text">{{ Pillars::description($pillar) }}</span></span>
                     </div>
                     <ul class="scans__scorelist-sub">
                         @foreach ($subs as $sub)
                             <li>
                                 <button type="button" class="scans__scorerow scans__scorerow--sub" wire:click="setSection('{{ $sub }}')" aria-haspopup="dialog">
-                                    <span class="scans__scorename"><span>{{ $labels[$sub] }}</span><span class="scans__scorename-text">{{ Pillars::description($sub) }}</span></span>
-                                    <x-scans::grade-tag :score="$scores[$sub] ?? null" class="scans__chip--plain" />
+                                    <span class="scans__scorename"><span class="scans__scorehead"><span>{{ $labels[$sub] }}</span><x-scans::grade-tag :score="$scores[$sub] ?? null" /></span><span class="scans__scorename-text">{{ Pillars::description($sub) }}</span></span>
                                     <x-ui::icon name="chevron-right" />
                                 </button>
                             </li>

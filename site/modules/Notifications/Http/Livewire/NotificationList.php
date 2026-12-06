@@ -19,8 +19,9 @@ class NotificationList extends Component
     /** "" = everything, "mine" = the personal ones, "team" = those written for the team (the team only, ADM-04). */
     public string $scope = '';
 
-    public function updatedScope(): void
+    public function setScope(string $scope): void
     {
+        $this->scope = in_array($scope, ['mine', 'team'], true) ? $scope : '';
         $this->limit = self::PAGE;
     }
 

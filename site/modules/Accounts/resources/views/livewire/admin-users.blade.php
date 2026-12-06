@@ -49,7 +49,7 @@
                 <div class="admin__meta">
                     <span class="chip">{{ $user->status->label() }}</span>
                     @if ($user->isAdministrator())<span class="chip chip--dark">{{ __('Administrator') }}</span>@endif
-                    <span class="muted small">{{ Format::date($user->created_at) }}</span>
+                    <span class="muted small">{{ Format::shortDate($user->created_at) }}</span>
                 </div>
                 @unless ($user->is(auth()->user()))
                     <div class="admin__actions">

@@ -543,6 +543,8 @@ components:
         recipients: { type: array, maxItems: 10, items: { type: string, format: email } }
         locale: { enum: [fr, en], default: fr }
         active: { type: boolean, default: true }
+        startsAt: { type: [integer, 'null'], description: 'Début (millisecondes Unix) : la première analyse est la première occurrence à partir de cet instant. `null` : tout de suite.' }
+        endsAt: { type: [integer, 'null'], description: 'Fin (millisecondes Unix) : aucune analyse après cet instant (doit suivre `startsAt`). `null` : sans fin.' }
         owner: { type: string, pattern: '^[\w.:@-]{1,64}$' }
     Schedule:
       type: object
@@ -561,7 +563,9 @@ components:
         recipients: { type: array, items: { type: string } }
         locale: { enum: [fr, en] }
         active: { type: boolean }
-        nextRunAt: { type: [integer, 'null'], description: Millisecondes Unix (`null` si le planning est en pause). }
+        nextRunAt: { type: [integer, 'null'], description: Millisecondes Unix (`null` si le planning est en pause ou terminé). }
+        startsAt: { type: [integer, 'null'] }
+        endsAt: { type: [integer, 'null'] }
         lastRunAt: { type: [integer, 'null'] }
         lastScanId: { oneOf: [{ $ref: '#/components/schemas/Hex32' }, { type: 'null' }] }
         createdAt: { type: integer }

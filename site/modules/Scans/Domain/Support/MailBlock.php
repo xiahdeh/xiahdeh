@@ -46,7 +46,7 @@ final class MailBlock
         return (new DataPart(HistoryImage::png($history), 'history.png', 'image/png'))->asInline()->setContentId(self::HISTORY_CID);
     }
 
-    /** The signed difference of two scores for display ("+4", "−3", "=") with its colour; null when one of them is missing. @return ?array{text: string, color: string, arrow: string, value: int} */
+    /** The signed difference of two scores for display ("+4%", "−3%", "=") with its colour; null when one of them is missing. @return ?array{text: string, color: string, arrow: string, value: int} */
     public static function delta(int|float|null $now, int|float|null $before): ?array
     {
         if ($now === null || $before === null) {
@@ -55,8 +55,8 @@ final class MailBlock
         $value = (int) round($now) - (int) round($before);
 
         return match (true) {
-            $value > 0 => ['text' => '+'.$value, 'color' => '#15803d', 'arrow' => '▲', 'value' => $value],
-            $value < 0 => ['text' => '−'.abs($value), 'color' => '#b91c1c', 'arrow' => '▼', 'value' => $value],
+            $value > 0 => ['text' => Grade::move($value), 'color' => '#15803d', 'arrow' => '▲', 'value' => $value],
+            $value < 0 => ['text' => Grade::move($value), 'color' => '#b91c1c', 'arrow' => '▼', 'value' => $value],
             default => ['text' => '=', 'color' => '#000000', 'arrow' => '►', 'value' => 0],
         };
     }

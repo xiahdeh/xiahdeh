@@ -77,6 +77,10 @@
 .page--narrow { max-width: none; }
 .page--auth { max-width: 56rem; padding-top: var(--spacer-4); }
 .page__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--spacer-1-50); }
+/* The way back on the left, the actions opposite on the same row (the notifications, like an analysis) */
+.page__bar { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--spacer-1); }
+.page__bar .icon-btn { flex: none; }
+.page__bar .row { justify-content: flex-end; }
 .page__title { display: grid; gap: var(--spacer-0-25); }
 .page__subtitle { color: var(--gray-text); }
 .backlink { display: inline-flex; align-items: center; gap: var(--spacer-0-50); color: var(--gray-text); font-weight: 500; }
@@ -175,6 +179,8 @@
 .auth-head { display: grid; gap: var(--spacer-1); justify-items: center; text-align: center; }
 .auth-head img { height: 6.4rem; width: auto; }
 .auth-links { display: flex; flex-wrap: wrap; justify-content: center; text-align: center; gap: var(--spacer-0-75) var(--spacer-2); font-size: var(--text-size-90); }
+.auth-card h1, .auth-card h1 + p { text-align: center; }
+.auth-card .turnstile { display: flex; justify-content: center; }
 
 /* ---------- Side menu (desktop >= 992px): collapsible to an icon rail, remembered per browser ---------- */
 :root { --side-w: 26rem; }

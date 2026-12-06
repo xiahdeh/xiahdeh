@@ -29,7 +29,7 @@ final class ScanTags
             $tags[] = ['icon' => null, 'text' => $letter.' • '.$score.'%', 'label' => __('Quality'), 'tone' => strtolower($letter ?? 'na')];
         }
         $moment = Format::moment((int) ($scan['finishedAt'] ?? $scan['createdAt'] ?? now()->getTimestampMs()));
-        $tags[] = ['icon' => 'calendar-days', 'text' => Format::date($moment, 'j F Y'), 'label' => __('Date')];
+        $tags[] = ['icon' => 'calendar-days', 'text' => Format::shortDate($moment), 'label' => __('Date')];
         $tags[] = ['icon' => 'clock', 'text' => $moment->format('H:i'), 'label' => __('Time')];
 
         $version ??= $scan['engineVersion'] ?? null;

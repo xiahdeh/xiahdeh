@@ -5,7 +5,7 @@
         $focusLabels = \Modules\Scans\Domain\Support\Pillars::labels(['accessibility', 'sobriety', 'efficiency', 'visibility', 'stability', 'conformity']);
     @endphp
     <x-ui::card :title="$focusLabels[$focus]" icon="squares-2x2">
-        <x-scans::grade :score="$scan['scores'][$focus] ?? null" size="lg" :label="\Modules\Scans\Domain\Support\Pillars::name($focus)" silent />
+        <x-scans::grade-tag :score="$scan['scores'][$focus] ?? null" class="scans__chip--lg" />
     </x-ui::card>
 @else
     <x-scans::details :scores="$scan['scores'] ?? []" />

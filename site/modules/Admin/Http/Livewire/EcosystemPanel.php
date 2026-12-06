@@ -63,7 +63,7 @@ class EcosystemPanel extends Component
             'advisories' => $this->advisories($report),
             'packages' => $this->packages($packages),
             'indirect' => count(array_filter($packages, fn ($package) => ! ($package['direct'] ?? false))),
-            'checkedAt' => isset($report['checked_at']) ? Format::at((int) $report['checked_at'])->format('d/m/Y H:i') : null,
+            'checkedAt' => isset($report['checked_at']) ? Format::dateTime(Format::at((int) $report['checked_at'])) : null,
         ]);
     }
 
@@ -175,7 +175,7 @@ class EcosystemPanel extends Component
     private function date(?string $iso): string
     {
         try {
-            return $iso === null ? '—' : Carbon::parse($iso)->format('d/m/Y');
+            return $iso === null ? '—' : Format::shortDate(Carbon::parse($iso));
         } catch (Throwable) {
             return '—';
         }

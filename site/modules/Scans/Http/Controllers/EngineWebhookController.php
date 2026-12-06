@@ -13,11 +13,11 @@ use Modules\Scans\Domain\Notifications\AnalysisFinished;
 use Modules\Scans\Domain\Support\ActionPlan;
 use Modules\Scans\Domain\Support\Engine;
 use Modules\Scans\Domain\Support\EngineException;
+use Modules\Scans\Domain\Support\FollowUp;
 use Modules\Scans\Domain\Support\ReportPdf;
 use Modules\Scans\Domain\Support\ScanTags;
 use Modules\Scans\Mail\BatchReportMail;
 use Modules\Scans\Mail\ScanReportMail;
-use Modules\Scans\Mail\ScheduleReportMail;
 
 /**
  * The engine's "scan finished / failed" call (docs: api/docs/README.md, "Webhook"). It is authenticated by the HMAC
@@ -142,40 +142,17 @@ class EngineWebhookController extends Controller
     }
 
     /**
-     * The follow-up of a scheduled analysis: where the site stands and how it moved, never the detail of the report. The history
-     * comes from the engine; when it cannot be read the answer is 5xx and the engine tries again, so a follow-up is never sent
-     * without its comparison. A scan deleted since sends nothing.
+     * The follow-up of a scheduled analysis (see FollowUp). The engine being unreadable answers 5xx and the engine tries again; a scan
+     * deleted since sends nothing.
      *
      * @param  array<string, mixed>  $payload
-     * @param  list<string>  $recipients  one message to all of them: a failure cannot leave half of them served and then served twice by the retry
+     * @param  list<string>  $recipients
      */
     private function sendFollowUp(array $payload, array $recipients): void
     {
-        $scanId = is_string($payload['scanId'] ?? null) ? $payload['scanId'] : '';
-        $data = $scanId === '' ? null : app(Engine::class)->scan($scanId);
-        if ($data === null) {
-            return;
+        if (is_string($payload['scanId'] ?? null)) {
+            app(FollowUp::class)->send($payload['scanId'], $recipients, $this->localeOf($payload));
         }
-
-        $scores = is_array($data['scan']['scores'] ?? null) ? $data['scan']['scores'] : (is_array($payload['scores'] ?? null) ? $payload['scores'] : []);
-        $history = array_values(array_filter($data['history'], fn ($point) => isset($point['finishedAt'])));
-        $position = array_search($scanId, array_column($history, 'id'), true);
-        if ($position === false) {   // the series should end with this very analysis: add it when the engine left it out
-            $history[] = ['id' => $scanId, 'finishedAt' => $data['scan']['finishedAt'] ?? now()->getTimestampMs(), 'scores' => $scores];
-            $position = count($history) - 1;
-        }
-        $previous = $history[$position - 1] ?? null;
-        $token = is_string($payload['token'] ?? null) ? $payload['token'] : '';
-
-        Mail::to($recipients)->locale($this->localeOf($payload))->send(new ScheduleReportMail(
-            host: is_string($payload['host'] ?? null) ? $payload['host'] : '',
-            link: route('visitor.show', ['token' => $token]),
-            scores: $scores,
-            previous: is_array($previous) ? ($previous['scores'] ?? null) : null,
-            history: $history,
-            meta: implode(' · ', array_column(ScanTags::for($data['scan'], false), 'text')),
-            plan: ActionPlan::for($scores, $data['report'] ?? [], $this->localeOf($payload), null),   // a follow-up lists every unmet rule
-        ));
     }
 
     /**

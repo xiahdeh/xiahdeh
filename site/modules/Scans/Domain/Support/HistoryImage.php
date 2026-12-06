@@ -139,7 +139,7 @@ final class HistoryImage
                 continue;
             }
             $x = (self::LEFT + (self::WIDTH - self::LEFT - self::RIGHT) * ($n === 1 ? 0.5 : $i / ($n - 1))) * $scale;
-            MailFont::draw($picture, Format::date($moment, $sameDay ? 'j M, H:i' : 'j M Y'), (int) round($x), (int) ((self::HEIGHT - 8) * $scale), $i === 0 && $n > 1 ? 'start' : ($i === $n - 1 && $n > 1 ? 'end' : 'middle'));
+            MailFont::draw($picture, $sameDay ? Format::shortDay($moment).' '.Format::date($moment, 'H:i') : Format::shortDate($moment), (int) round($x), (int) ((self::HEIGHT - 8) * $scale), $i === 0 && $n > 1 ? 'start' : ($i === $n - 1 && $n > 1 ? 'end' : 'middle'));
         }
     }
 }

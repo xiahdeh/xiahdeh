@@ -57,11 +57,11 @@
 .scans__item:last-of-type { border-bottom: 0; }
 .scans__check { width: 2rem; height: 2rem; accent-color: var(--primary-color); }
 .scans__row-link { display: grid; min-width: 0; color: inherit; }
-/* The whole row opens the analysis; the checkbox and the buttons sit above that layer. */
-a.scans__row-link::after { content: ""; position: absolute; inset: 0; }
-.scans__check, .scans__row-actions { position: relative; z-index: 1; }
-.scans__row-link:hover { text-decoration: none; }
-.scans__row-link:hover strong { color: var(--primary-color); }
+/* The whole row ticks its box (the label stretches over it, so a slip of the finger opens nothing); only the address opens the analysis. The box, the buttons and the address sit above that layer. */
+.scans__row-link::after { content: ""; position: absolute; inset: 0; cursor: pointer; }
+.scans__check, .scans__row-actions, .scans__host { position: relative; z-index: 1; }
+.scans__host { color: inherit; }
+.scans__host:hover { color: var(--primary-color); text-decoration: underline; }
 .scans__row-title { display: flex; align-items: center; gap: var(--spacer-1); min-width: 0; line-height: 1.2; }
 .scans__bubble { flex: none; width: 1rem; height: 1rem; border-radius: 50%; background: var(--gray-color); }
 .scans__bubble--green { background: var(--green-color); }
@@ -105,38 +105,8 @@ a.scans__row-link::after { content: ""; position: absolute; inset: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .scans__steps li[data-state="running"] .scans__dot { animation: none; } }
 
-/* ── Scores ────────────────────────────────────────────────────────────── */
-/* Hexagon badge: the letter on the grade colour. */
-.grade { display: grid; justify-items: center; gap: var(--spacer-0-25); text-align: center; }
-.grade__hex {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: 6rem;
-    aspect-ratio: 0.866;
-    background: var(--grade-na);
-    color: var(--white-color);
-    clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-}
-.grade__letter { font-size: 2.4rem; font-weight: 800; line-height: 1; }
-.grade__label { font-weight: 600; }
-.grade__score { margin-top: 0.2rem; font-size: 1.2rem; font-weight: 600; line-height: 1; opacity: 0.92; }
-.grade--lg .grade__hex { width: 11rem; }
-.grade--lg .grade__letter { font-size: 4.6rem; }
-.grade--lg .grade__score { margin-top: 0.4rem; font-size: 2rem; }
-.grade--sm { gap: 0; }
-.grade--sm .grade__hex { width: 4.2rem; }
-.grade--sm .grade__letter { font-size: 1.6rem; }
-.grade--sm .grade__score { margin-top: 0.1rem; font-size: 1rem; }
-.grade--sm .grade__label { font-size: var(--text-size-90); font-weight: 500; }
-.grade__hex--a { background: var(--grade-a); }
-.grade__hex--b { background: var(--grade-b); }
-.grade__hex--c { background: var(--grade-c); }
-.grade__hex--d { background: var(--grade-d); }
-.grade__hex--e { background: var(--grade-e); }
-.grade__hex--f { background: var(--grade-f); }
-.grade__hex--g { background: var(--grade-g); }
+/* ── Scores: always a tag (letter and percentage on the grade colour), at the size of the text next to it ───── */
+.scans__chip--lg { padding: 0 1.2rem; font-size: 2.4rem; font-weight: 800; line-height: 1.5; }
 
 /* ── Written analysis ──────────────────────────────────────────────────── */
 .scans__summary-text { font-size: 1.15em; line-height: 1.55; }
@@ -166,10 +136,15 @@ a.scans__row-link::after { content: ""; position: absolute; inset: 0; }
 .scans__table td[data-state="good"] { color: var(--green-color); }
 .scans__table td[data-state="average"] { color: var(--orange-color); }
 .scans__table td[data-state="poor"] { color: var(--red-color); }
-.scans__compare td { text-align: center; }
-.scans__compare td .grade { display: inline-grid; }
-.scans__compare-sub th { padding-left: var(--spacer-2-50); font-weight: 500; }
-.scans__delta { display: block; font-size: var(--text-size-90); font-weight: 700; }
+/* Comparison: names on the left edge (no indent), each on one line; the score tag takes the text size and weight of its row, the change sits to the right of the tag. */
+.scans__compare td { text-align: center; font-weight: inherit; }
+.scans__compare tbody th { white-space: nowrap; font-weight: inherit; }
+.scans__compare-row--quality { font-size: 1.8rem; font-weight: 800; }
+.scans__compare-row--pillar { font-weight: 800; }
+.scans__compare-row--sub { font-weight: 400; }
+.scans__cmp { display: flex; align-items: center; justify-content: center; gap: var(--spacer-0-75); }
+.scans__cmp .scans__chip { padding: 0 0.7rem; font-size: inherit; font-weight: inherit; line-height: 1.5; }
+.scans__delta { font-size: 1em; font-weight: 700; white-space: nowrap; }
 .scans__delta--up { color: var(--green-color); }
 .scans__delta--down { color: var(--red-color); }
 .scans__delta--same { color: var(--black-color); }
@@ -178,17 +153,17 @@ a.scans__row-link::after { content: ""; position: absolute; inset: 0; }
 .scans__metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); gap: var(--spacer-1-50); margin: 0; }
 .scans__metrics dt { color: var(--gray-text); font-size: var(--text-size-90); }
 .scans__metrics dd { margin: 0; font-size: 2rem; font-weight: 700; }
-.scans__details { display: grid; gap: var(--spacer-0-25); }
-.scans__details code { display: block; padding: var(--spacer-0-25) var(--spacer-0-75); border-radius: var(--radius); background: var(--white-color-alt); font-size: var(--text-size-80); overflow-wrap: anywhere; }
+.scans__details { display: grid; gap: var(--spacer-1); }
+.scans__details code { display: block; padding: var(--spacer-0-75) var(--spacer-1); border: 1px solid var(--line-color); border-left: 4px solid var(--primary-color); border-radius: var(--radius); background: var(--primary-tint); font-size: var(--text-size-80); overflow-wrap: anywhere; }
 
 /* ── Report: tools, rules, side panel ──────────────────────────────────── */
 .scans__tools { gap: var(--spacer-3); }
 .scans__tool { display: grid; gap: var(--spacer-1-50); padding-bottom: var(--spacer-2); border-bottom: 1px solid var(--line-color); }
 .scans__tool:last-child { padding-bottom: 0; border-bottom: 0; }
-.scans__tool-head { display: flex; align-items: center; justify-content: space-between; gap: var(--spacer-1-50); }
-.scans__tool-head .scans__chip { flex: none; }
+.scans__tool-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacer-0-50) var(--spacer-1); }
+.scans__tool-head .scans__chip { flex: none; padding: 0 0.8rem; font-size: 2rem; font-weight: 800; line-height: 1.5; }
 .scans__tool .stack { gap: var(--spacer-0-50); }
-.scans__tool-stats { --badge: 5.2rem; display: flex; align-items: center; justify-content: space-between; gap: var(--spacer-1-50); }
+.scans__tool-stats { --badge: 8.4rem; display: flex; align-items: center; gap: var(--spacer-2); }
 .scans__tool-stats .scans__counts { min-width: 0; }
 .scans__tool-title { min-width: 0; font-size: 2.2rem; overflow-wrap: anywhere; }
 .scans__rule-list { display: grid; gap: var(--spacer-0-75); }
@@ -201,7 +176,7 @@ a.scans__row-link::after { content: ""; position: absolute; inset: 0; }
 .scans__status[data-status="average"] { background: var(--orange-color); }
 .scans__status[data-status="passed"] { background: var(--green-color); }
 /* The number of elements a rule points at, in a small round bubble. */
-.scans__count-bubble { flex: none; display: inline-grid; place-items: center; min-width: 2.6rem; height: 2.6rem; padding-inline: 0.6rem; border-radius: 1.3rem; background: var(--primary-tint); color: var(--primary-color); font-size: var(--text-size-90); font-weight: 800; line-height: 1; }
+.scans__count-bubble { flex: none; display: inline-grid; place-items: center; min-width: 2.6rem; height: 2.6rem; padding-inline: 0.6rem; border-radius: 1.3rem; background: var(--primary-color); color: var(--white-color); font-size: var(--text-size-90); font-weight: 800; line-height: 1; }
 .scans__rule .chip { flex: none; padding: 0.2rem var(--spacer-1); font-size: 1.2rem; }
 .scans__rule .icon { flex: none; width: 1.8rem; height: 1.8rem; color: var(--gray-text); }
 .scans__drawer { z-index: 90; }
@@ -241,11 +216,12 @@ a.scans__row-link::after { content: ""; position: absolute; inset: 0; }
 .scans__radar-axis--pillar .scans__radar-emoji { font-size: 21px; }
 .scans__radar-hub-score { fill: var(--white-color); font-family: var(--font-body); font-size: 15px; font-weight: 800; pointer-events: none; }
 .scans__radar-hub-unit { font-size: 9px; }
+/* A narrow box: the whole chart fits, with the names in a smaller text (larger in the drawing's units, since the drawing is shrunk). */
 @container radar (max-width: 520px) {
-    .scans__radar svg { width: 170%; max-width: none; margin-inline: -35%; }
-    .scans__radar-name { display: none; }
-    .scans__radar-label { text-anchor: middle; }
-    .scans__radar-emoji, .scans__radar-axis--pillar .scans__radar-emoji { font-size: 26px; }
+    .scans__radar-label { font-size: 19px; }
+    .scans__radar-axis--pillar .scans__radar-label { font-size: 20px; }
+    .scans__radar-emoji { font-size: 22px; }
+    .scans__radar-axis--pillar .scans__radar-emoji { font-size: 24px; }
 }
 .scans__radar-tip { position: absolute; z-index: 5; display: flex; align-items: center; gap: var(--spacer-0-75); padding: var(--spacer-0-50) var(--spacer-1); border: 1px solid var(--line-color); border-radius: var(--radius); background: var(--white-color); box-shadow: var(--shadow-1); font-size: var(--text-size-90); white-space: nowrap; pointer-events: none; transform: translate(-50%, calc(-100% - 1.2rem)); }
 .scans__radar-tip[hidden] { display: none; }
@@ -254,13 +230,12 @@ a.scans__row-link::after { content: ""; position: absolute; inset: 0; }
 .scans__scorelist > li:last-child { padding-bottom: 0; border-bottom: 0; }
 .scans__scorelist-sub { display: grid; gap: var(--spacer-0-25); font-size: var(--text-size-90); }
 .scans__scorerow { display: flex; align-items: center; justify-content: space-between; gap: var(--spacer-1); min-width: 0; }
-.scans__scorerow--quality { font-size: 1.8rem; }
-/* One width for every score tag so that they line up in a column; the size follows the level: quality, then pillars, then sub-pillars. */
-.scans__scorerow .scans__chip { flex: none; justify-content: center; min-width: 7.6rem; font-size: 1.4rem; font-weight: 800; }
-.scans__scorerow--quality .scans__chip { font-size: 1.6rem; }
-.scans__scorerow .scans__chip--plain { font-size: 1.2rem; font-weight: 500; }
-/* The quality and the pillars keep the room of the arrow that invites to open a sub-pillar, so that all the tags are in the same column. */
-.scans__scorelist > li > .scans__scorerow { padding-right: calc(1.8rem + var(--spacer-1)); }
+/* The name and its score tag side by side: the tag has the size and the weight of the name (quality, then pillars, then sub-pillars), its natural width. */
+.scans__scorehead { display: flex; flex-wrap: wrap; align-items: center; gap: 0.2rem var(--spacer-1); min-width: 0; }
+.scans__scorehead > :first-child { white-space: nowrap; }
+.scans__scorehead .scans__chip { flex: none; padding: 0 0.7rem; font-size: inherit; font-weight: inherit; line-height: 1.5; }
+.scans__scorerow--quality .scans__scorehead { font-size: 1.8rem; font-weight: 800; }
+.scans__scorerow--pillar .scans__scorehead { font-weight: 800; }
 /* A sub-pillar opens its details: a row that answers the pointer and the keyboard, with an arrow beside its tag. */
 .scans__scorerow--sub { width: calc(100% + 2 * var(--spacer-1)); margin-inline: calc(-1 * var(--spacer-1)); padding: var(--spacer-0-50) var(--spacer-1); border: 0; border-radius: var(--radius); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .scans__scorename { flex: 1; min-width: 0; display: grid; }
@@ -315,19 +290,17 @@ a.scans__row-link::after { content: ""; position: absolute; inset: 0; }
 .scans__tip-delta { font-size: var(--text-size-90); font-weight: 700; }
 .scans__tip-foot { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--spacer-1-50); text-align: center; }
 .scans__tip dl { display: grid; gap: var(--spacer-0-25); }
-.scans__tip dl div { display: flex; justify-content: space-between; gap: var(--spacer-2); }
-.scans__tip dt { color: var(--black-color); }
+.scans__tip dl div { display: flex; flex-wrap: wrap; align-items: center; gap: var(--spacer-0-25) var(--spacer-1); }
+.scans__tip dt { color: var(--black-color); white-space: nowrap; }
 /* Quality, then pillars, then sub-pillars: bold and bigger, bold, plain. Every name on the left edge; the score, the letter and the change each in a column of their own. */
 .scans__tip .is-quality { padding-bottom: var(--spacer-0-75); border-bottom: 1px solid var(--line-color); font-size: 1.2em; font-weight: 800; }
 /* A line above each pillar groups it with its two sub-pillars. */
 .scans__tip .is-pillar { margin-top: var(--spacer-0-50); padding-top: var(--spacer-0-75); border-top: 1px solid var(--line-color); font-size: 1.08em; font-weight: 800; }
 .scans__tip .is-quality + .is-pillar { margin-top: 0; padding-top: 0; border-top: 0; }
 .scans__tip .is-sub { font-size: var(--text-size-90); }
-.scans__tip dd { display: grid; grid-template-columns: 8rem 2.4rem; align-items: center; justify-items: center; column-gap: var(--spacer-0-75); }
+.scans__tip dd { display: flex; align-items: center; gap: var(--spacer-0-75); margin: 0; }
 /* The score tags of the rest of the site, at the size of their level. */
-.scans__tip dd .scans__chip { justify-self: stretch; justify-content: center; font-size: 1.4rem; font-weight: 800; }
-.scans__tip .is-quality dd .scans__chip { font-size: 1.6rem; }
-.scans__tip .is-sub dd .scans__chip { font-size: 1.2rem; font-weight: 500; }
+.scans__tip dd .scans__chip { padding-inline: 0.7rem; font-size: inherit; font-weight: inherit; line-height: 1.5; }
 /* Tablets and phones: the period picker spans the width; the details of a point sit in a fixed place under the chart, centred, so they do not jump from one analysis to the next. */
 @media (max-width: 991px) {
     .scans__range { flex-direction: column; align-items: stretch; }
@@ -370,6 +343,7 @@ a.scans__row-link::after { content: ""; position: absolute; inset: 0; }
 .scans__info-icon .icon { width: 2.2rem; height: 2.2rem; }
 .scans__info-icon--inverse { background: var(--white-color); color: var(--primary-color); }
 .scans__tool a .icon, .scans__explain a .icon, .scans__drawer a .icon { display: inline-block; width: 1.6rem; height: 1.6rem; vertical-align: -0.2em; }
+.scans__sheet .scans__drawer-title .scans__chip { padding: 0 0.8rem; font-size: 1.8rem; font-weight: 800; line-height: 1.5; }
 .scans__selectall { display: flex; align-items: center; gap: var(--spacer-1-50); padding-bottom: var(--spacer-1); border-bottom: 1px solid var(--line-color); color: var(--gray-text); font-weight: 600; cursor: pointer; }
 .scans__bulk { justify-content: space-between; }
 .scans__bulk-actions { display: flex; flex-wrap: wrap; gap: var(--spacer-1-50); }
@@ -402,8 +376,6 @@ a.scans__row-link::after { content: ""; position: absolute; inset: 0; }
 .scans__chip .icon { width: 1.4rem; height: 1.4rem; flex: none; color: var(--primary-color); }
 .scans__chip--grade { border-color: var(--tone); background: var(--tone); color: var(--white-color); }
 .scans__chip--grade .icon { color: inherit; }
-.scans__pct--a { color: var(--grade-a); } .scans__pct--b { color: var(--grade-b); } .scans__pct--c { color: var(--grade-c); }
-.scans__pct--d { color: var(--grade-d); } .scans__pct--e { color: var(--grade-e); } .scans__pct--f { color: var(--grade-f); } .scans__pct--na { color: var(--grade-na); }
 .scans__chip-remove { display: inline-grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer; }
 .scans__chip-remove:hover .icon { color: var(--red-color); }
 .scans__header { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "back actions" "main main"; align-items: start; gap: var(--spacer-1-50); }
@@ -411,6 +383,7 @@ a.scans__row-link::after { content: ""; position: absolute; inset: 0; }
 .scans__header-back { grid-area: back; }
 .scans__header-main { grid-area: main; display: grid; gap: var(--spacer-1); min-width: 0; }
 .scans__head-back { flex-wrap: nowrap; justify-content: flex-start; }
+.scans__head-back .icon-btn { flex: none; }
 .scans__header-main h1 { overflow-wrap: anywhere; }
 .scans__header-title { display: flex; align-items: center; gap: var(--spacer-1); }
 .scans__header-url { overflow-wrap: anywhere; }
@@ -436,13 +409,12 @@ a.scans__row-link::after { content: ""; position: absolute; inset: 0; }
 .scans__legend-key--sub { height: 0.2rem; background: repeating-linear-gradient(90deg, var(--series) 0 0.6rem, transparent 0.6rem 1rem); }
 .scans__legend li.is-sub { font-size: var(--text-size-90); }
 .scans__tags--center { justify-content: center; }
-.scans__compare-head { text-align: center; vertical-align: top; }
+.scans__compare .scans__compare-head { text-align: center; vertical-align: top; }
 .scans__compare-head > a { display: block; margin-bottom: var(--spacer-0-75); font-weight: 700; overflow-wrap: anywhere; }
 .scans__compare-head .scans__tags { flex-direction: column; align-items: center; gap: var(--spacer-0-50); }
 .scans__switch { min-width: 26rem; max-height: 36rem; overflow-y: auto; }
 .scans__switch-title { padding: var(--spacer-0-75) var(--spacer-1-25); color: var(--gray-text); font-size: var(--text-size-90); font-weight: 600; }
-.scans__switch-item { white-space: nowrap; }
-.scans__switch-item small { display: block; }
+.scans__switch-item { display: flex; align-items: center; gap: var(--spacer-1); white-space: nowrap; }
 .scans__switch-item.is-current { background: var(--primary-tint); font-weight: 700; }
 /* Phones and tablets: the button can be anywhere in the header, so the list is a panel pinned to the screen edges (never wider than the screen). */
 @media (max-width: 991px) {
@@ -451,4 +423,16 @@ a.scans__row-link::after { content: ""; position: absolute; inset: 0; }
 }
 @media (max-width: 991px) {
     .scans__switch { bottom: calc(var(--tabbar-height) + var(--safe-bottom) + var(--spacer-1)); }
+}
+
+/* The schedule form: Save and Cancel share the width on tablets and phones. */
+.scans__form-actions { display: flex; flex-wrap: wrap; gap: var(--spacer-1); }
+@media (max-width: 991px) { .scans__form-actions .btn { flex: 1 1 0; justify-content: center; } }
+
+/* Comparison on a narrow screen: tighter cells, so that two analyses fit side by side. */
+@media (max-width: 478px) {
+    .scans__compare th, .scans__compare td { padding-inline: var(--spacer-0-50); }
+    .scans__compare-row--quality { font-size: 1.5rem; }
+    .scans__cmp { flex-wrap: wrap; gap: var(--spacer-0-25) var(--spacer-0-50); }
+    .scans__cmp .scans__chip { padding-inline: 0.5rem; }
 }

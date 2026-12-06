@@ -2,13 +2,17 @@
 
 namespace Modules\Scans\Http\Livewire;
 
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\RateLimiter;
 use Livewire\Attributes\Layout;
 use Livewire\Component;
 use Modules\Core\Support\Concerns\Paginates;
+use Modules\Core\Support\Format;
 use Modules\Scans\Domain\Actions\SaveSchedule;
 use Modules\Scans\Domain\Actions\StartScan;
 use Modules\Scans\Domain\Support\Engine;
 use Modules\Scans\Domain\Support\EngineException;
+use Modules\Scans\Domain\Support\FollowUp;
 use Modules\Scans\Domain\Support\Recipients;
 use Modules\Scans\Domain\Support\ScanAccess;
 
@@ -38,6 +42,11 @@ class ScheduleList extends Component
 
     public int $month = 1;
 
+    /** First and last moment of the schedule as a `datetime-local` value in Paris time (empty = no limit). */
+    public string $startsAt = '';
+
+    public string $endsAt = '';
+
     public string $recipients = '';
 
     public string $locale = 'fr';
@@ -60,7 +69,7 @@ class ScheduleList extends Component
     public function create(): void
     {
         $this->resetErrorBag();
-        $this->reset('name', 'address', 'frequency', 'time', 'day', 'month', 'recipients', 'active');
+        $this->reset('name', 'address', 'frequency', 'time', 'day', 'month', 'recipients', 'active', 'startsAt', 'endsAt');
         $this->locale = app()->getLocale() === 'en' ? 'en' : 'fr';
         $this->recipients = ScanAccess::isAdministrator() ? '' : (string) auth()->user()->email;
         $this->editing = 'new';
@@ -81,6 +90,8 @@ class ScheduleList extends Component
         $this->recipients = implode("\n", $schedule['recipients']);
         $this->locale = $schedule['locale'];
         $this->active = (bool) $schedule['active'];
+        $this->startsAt = self::local($schedule['startsAt'] ?? null);
+        $this->endsAt = self::local($schedule['endsAt'] ?? null);
     }
 
     public function updatedFrequency(): void
@@ -105,8 +116,10 @@ class ScheduleList extends Component
             'day' => ['required_unless:frequency,daily', 'integer', 'min:1', 'max:'.($this->frequency === 'weekly' ? 7 : 28)],
             'month' => ['required_if:frequency,yearly', 'integer', 'min:1', 'max:12'],
             'locale' => ['required', 'in:fr,en'],
+            'startsAt' => ['nullable', 'date_format:Y-m-d\TH:i'],
+            'endsAt' => ['nullable', 'date_format:Y-m-d\TH:i', ...($this->startsAt !== '' ? ['after:startsAt'] : [])],
             'recipients' => ['nullable', 'string', 'max:2000'],
-        ], attributes: ['name' => __('name'), 'address' => __('address'), 'time' => __('time'), 'day' => __('day'), 'month' => __('month'), 'recipients' => __('recipients')]);
+        ], attributes: ['name' => __('name'), 'address' => __('address'), 'time' => __('time'), 'startsAt' => __('start'), 'endsAt' => __('end'), 'day' => __('day'), 'month' => __('month'), 'recipients' => __('recipients')]);
 
         $url = StartScan::normalize($this->address);
         if (! StartScan::acceptable($url)) {
@@ -133,7 +146,9 @@ class ScheduleList extends Component
             'month' => $this->frequency === 'yearly' ? $this->month : null,
             'recipients' => Recipients::allowedFor(ScanAccess::isAdministrator(), (string) auth()->user()->email, $parsed['valid']),
             'locale' => $this->locale,
-            'active' => $this->active,
+            'active' => $this->editing === 'new' ? true : $this->active,   // a new schedule always starts; it is paused from the list or here
+            'startsAt' => self::instant($this->startsAt),
+            'endsAt' => self::instant($this->endsAt),
         ];
 
         try {
@@ -164,6 +179,17 @@ class ScheduleList extends Component
         $this->guard(function () use ($engine, $id) {
             $engine->runSchedule($id);
             $this->dispatch('toast', message: __('The analysis was started.'), type: 'success');
+        });
+    }
+
+    /** Sends again the follow-up of the last analysis of this schedule to its recipients. */
+    public function resend(FollowUp $followUp, SaveSchedule $schedules, string $id): void
+    {
+        $schedule = $schedules->find($id);
+        abort_if($schedule === null, 404);
+        $this->guard(function () use ($followUp, $schedule): void {
+            $sent = $this->resendOne($followUp, $schedule);
+            $this->dispatch('toast', message: $sent ? __('The e-mail was sent again.') : __('There is no finished analysis to send yet.'), type: $sent ? 'success' : 'warning');
         });
     }
 
@@ -199,29 +225,54 @@ class ScheduleList extends Component
      * One action on the ticked schedules: pause, resume, run now or delete. Each one is looked up first, so somebody else's
      * schedule (or none) is skipped.
      */
-    public function bulk(SaveSchedule $schedules, Engine $engine, string $action): void
+    public function bulk(SaveSchedule $schedules, Engine $engine, FollowUp $followUp, string $action): void
     {
-        abort_unless(in_array($action, ['pause', 'resume', 'run', 'delete'], true), 422);
+        abort_unless(in_array($action, ['run', 'resend', 'pause', 'resume', 'delete'], true), 422);
         $ids = array_slice(array_values(array_unique(array_filter($this->selected, fn ($id) => is_string($id) && preg_match('/^[0-9a-f]{32}$/', $id) === 1))), 0, 200);
 
         $done = 0;
-        $this->guard(function () use ($ids, $action, $schedules, $engine, &$done): void {
+        $this->guard(function () use ($ids, $action, $schedules, $engine, $followUp, &$done): void {
             foreach ($ids as $id) {
                 $schedule = $schedules->find($id);
                 if ($schedule === null) {
                     continue;
                 }
                 match ($action) {
+                    'resend' => $done += $this->resendOne($followUp, $schedule) ? 1 : 0,
                     'pause' => $schedules($id, ['active' => false]),
                     'resume' => $schedules($id, ['active' => true]),
                     'run' => $engine->runSchedule($id),
                     default => $engine->deleteSchedule($id),
                 };
-                $done++;
+                $done += $action === 'resend' ? 0 : 1;
             }
         });
         $this->selected = [];
         $this->dispatch('toast', message: trans_choice(':count schedule updated.|:count schedules updated.', $done), type: $done > 0 ? 'success' : 'warning');
+    }
+
+    /** At most 30 e-mails an hour per account: the recipients are other people's inboxes. @param  array<string, mixed>  $schedule */
+    private function resendOne(FollowUp $followUp, array $schedule): bool
+    {
+        $key = 'resend-follow-up:'.auth()->id();
+        if (! is_string($schedule['lastScanId'] ?? null) || RateLimiter::tooManyAttempts($key, 30)) {
+            return false;
+        }
+        RateLimiter::hit($key, 3600);
+
+        return $followUp->send($schedule['lastScanId'], array_slice(array_values((array) $schedule['recipients']), 0, Recipients::MAX), (string) $schedule['locale']);
+    }
+
+    /** A moment of the engine (milliseconds) as the value of a `datetime-local` field in Paris time. */
+    private static function local(?int $milliseconds): string
+    {
+        return $milliseconds === null ? '' : Format::moment($milliseconds)->format('Y-m-d\TH:i');
+    }
+
+    /** The `datetime-local` value (Paris time) as a moment for the engine, null when empty. */
+    private static function instant(string $local): ?int
+    {
+        return $local === '' ? null : Carbon::createFromFormat('Y-m-d\TH:i', $local, Format::TIMEZONE)->getTimestampMs();
     }
 
     /** @return list<array<string, mixed>> */

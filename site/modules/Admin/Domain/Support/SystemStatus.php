@@ -83,7 +83,7 @@ final class SystemStatus
     private function dateTime(string $value): string
     {
         try {
-            return Carbon::parse($value)->format('d/m/Y H:i');
+            return Format::dateTime(Carbon::parse($value));
         } catch (Throwable) {
             return $value;
         }

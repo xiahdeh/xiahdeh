@@ -13,6 +13,8 @@ use Modules\Accounts\Domain\Models\User;
 use Modules\Accounts\Http\Livewire\AdminUsers;
 use Modules\Admin\Domain\Models\AdminLog;
 use Modules\Admin\Http\Livewire\JournalPage;
+use Modules\Core\Support\Format;
+use Modules\Scans\Domain\Support\Grade;
 use Modules\Scans\Domain\Support\ReportPdf;
 use Modules\Scans\Http\Livewire\NewScan;
 use Modules\Scans\Http\Livewire\ScanList;
@@ -459,6 +461,71 @@ boss@example.com')->call('submit')->assertHasNoErrors();
         Http::assertSent(fn (Request $request) => $request->method() === 'PATCH' && $request['active'] === false);
     }
 
+    public function test_a_schedule_can_start_and_end_on_a_date_and_time_in_paris(): void
+    {
+        Http::fake(['engine.test/v1/schedules' => Http::response($this->schedule('1'), 201)]);
+
+        $component = Livewire::actingAs(UserFactory::new()->admin()->create())->test(ScheduleList::class)->call('create')
+            ->set('name', 'Client Dupont')->set('address', 'dupont.example')->set('startsAt', '2027-01-04T09:30')->set('endsAt', '2027-01-04T09:00')
+            ->call('save')->assertHasErrors('endsAt');
+
+        $component->set('endsAt', '2027-03-01T18:00')->call('save')->assertHasNoErrors();
+
+        // Paris is UTC+1 in winter: 09:30 → 08:30 UTC, 18:00 → 17:00 UTC.
+        Http::assertSent(fn (Request $request) => $request->method() === 'POST' && $request['active'] === true
+            && $request['startsAt'] === 1_799_051_400_000 && $request['endsAt'] === 1_803_920_400_000);
+    }
+
+    public function test_the_last_e_mail_of_a_schedule_is_sent_again_to_its_recipients_and_only_so_often(): void
+    {
+        $me = $this->member();
+        Mail::fake();
+        Http::fake([
+            'engine.test/v1/scans/'.self::A => Http::response($this->followUpView()),
+            'engine.test/v1/schedules/'.self::A => Http::response($this->schedule((string) $me->id, ['lastScanId' => self::A, 'recipients' => ['me@example.com', 'other@example.com']])),
+            'engine.test/v1/schedules/'.self::B => Http::response($this->schedule((string) $me->id, ['id' => self::B])),
+        ]);
+
+        $component = Livewire::actingAs($me)->test(ScheduleList::class);
+        $component->call('resend', self::A)->assertDispatched('toast', type: 'success');
+        Mail::assertSent(ScheduleReportMail::class, fn (ScheduleReportMail $mail) => $mail->hasTo('me@example.com') && $mail->hasTo('other@example.com'));
+
+        $component->call('resend', self::B)->assertDispatched('toast', type: 'warning');   // never analysed: nothing to send
+        Mail::assertSent(ScheduleReportMail::class, 1);
+
+        $component->set('selected', [self::A])->call('bulk', 'resend')->assertDispatched('toast', type: 'success');
+        Mail::assertSent(ScheduleReportMail::class, 2);
+    }
+
+    public function test_a_member_cannot_resend_the_e_mail_of_somebody_elses_schedule(): void
+    {
+        Mail::fake();
+        Http::fake(['engine.test/v1/schedules/'.self::A => Http::response($this->schedule('someone-else', ['lastScanId' => self::A]))]);
+
+        Livewire::actingAs($this->member())->test(ScheduleList::class)->call('resend', self::A)->assertNotFound();
+        Mail::assertNothingSent();
+    }
+
+    public function test_dates_are_written_day_first_in_french_and_month_first_in_english(): void
+    {
+        $date = Format::moment(1_799_051_400_000);
+
+        app()->setLocale('en');
+        $this->assertSame('01/04/2027', Format::shortDate($date));
+        $this->assertSame('01/04/2027 09:30', Format::dateTime($date));
+
+        app()->setLocale('fr');
+        $this->assertSame('04/01/2027', Format::shortDate($date));
+        $this->assertSame('04/01', Format::shortDay($date));
+    }
+
+    public function test_a_change_in_points_is_written_with_its_sign_and_a_percent(): void
+    {
+        $this->assertSame('+4%', Grade::move(4));
+        $this->assertSame('−3%', Grade::move(-3));
+        $this->assertSame('=', Grade::move(0));
+    }
+
     // ── Report e-mail of manual and scheduled scans ─────────────────────────
 
     /** @param  array<string, mixed>  $extra */
@@ -515,11 +582,11 @@ boss@example.com')->call('submit')->assertHasNoErrors();
 
         $html = $mail->render();
 
-        $this->assertSame('Follow-up of example.com: 82% (+12)', $mail->envelope()->subject);
+        $this->assertSame('Follow-up of example.com: 82% (+12%)', $mail->envelope()->subject);
         $this->assertStringContainsString('Overall quality', $html);
-        $this->assertStringContainsString('▲ +12', $html);                    // quality 70 -> 82
-        $this->assertStringContainsString('▲ +21', $html);                    // performance 70 -> 91
-        $this->assertStringContainsString('▼ −28', $html);                    // security 68 -> 40
+        $this->assertStringContainsString('▲ +12%', $html);                    // quality 70 -> 82
+        $this->assertStringContainsString('▲ +21%', $html);                    // performance 70 -> 91
+        $this->assertStringContainsString('▼ −28%', $html);                    // security 68 -> 40
         $this->assertStringContainsString('Analysis history', $html);
         $this->assertStringContainsString('cid:history@xiahdeh', $html);      // the chart of the page, as a picture inside the message
         $this->assertStringNotContainsString('What changed', $html);          // the moves are in the list of the details
@@ -527,7 +594,7 @@ boss@example.com')->call('submit')->assertHasNoErrors();
         $this->assertStringContainsString('See the full report', $html);
         $this->assertStringNotContainsString('Your first actions', $html);    // the one-shot report's text is not repeated
         $this->assertStringNotContainsString('Need help to improve', $html);
-        $this->assertStringContainsString('Quality 82%, +12 since the previous analysis.', $html);   // the preview text
+        $this->assertStringContainsString('Quality 82%, +12% since the previous analysis.', $html);   // the preview text
     }
 
     public function test_the_first_follow_up_of_an_address_says_so_and_has_no_comparison(): void

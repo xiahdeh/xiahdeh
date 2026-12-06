@@ -8,11 +8,8 @@
             @foreach (array_reverse($history) as $p)
                 @php $isCurrent = \Modules\Scans\Domain\Support\SeriesLink::key($p) === $current; @endphp
                 <a href="{{ \Modules\Scans\Domain\Support\SeriesLink::to($p, $mode, $query) }}" wire:navigate x-on:click="close" @class(['dropdown__item', 'scans__switch-item', 'is-current' => $isCurrent]) @if ($isCurrent) aria-current="page" @endif>
-                    <x-scans::grade :letter="\Modules\Scans\Domain\Support\Grade::letter($p['scores']['quality'] ?? null)" size="sm" />
-                    <span>
-                        {{ \Modules\Core\Support\Format::date(\Modules\Core\Support\Format::moment((int) $p['finishedAt']), 'j F Y, H:i') }}
-                        <small class="scans__pct--{{ strtolower(\Modules\Scans\Domain\Support\Grade::letter($p['scores']['quality'] ?? null) ?? 'na') }}">{{ $p['scores']['quality'] ?? '–' }}%</small>
-                    </span>
+                    <span>{{ \Modules\Core\Support\Format::dateTime(\Modules\Core\Support\Format::moment((int) $p['finishedAt'])) }}</span>
+                    <x-scans::grade-tag :score="$p['scores']['quality'] ?? null" />
                 </a>
             @endforeach
         </div>

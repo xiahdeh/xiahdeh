@@ -38,7 +38,7 @@
     --orange-color: #a16207;
     --orange-color-alt: #fef3c7;
 
-    /* Grades A to F, shown in hexagon badges. White text stays readable (>= 4.5:1) on each. */
+    /* Grades A to F, shown in score tags. White text stays readable (>= 4.5:1) on each. */
     --grade-a: #15803d;
     --grade-b: #4d7c0f;
     --grade-c: #a16207;

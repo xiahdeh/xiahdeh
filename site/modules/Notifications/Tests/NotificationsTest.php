@@ -91,6 +91,14 @@ class NotificationsTest extends TestCase
             ->assertViewHas('hasMore', false);
     }
 
+    public function test_the_origin_tabs_only_accept_the_known_scopes_and_start_from_the_first_page(): void
+    {
+        $page = Livewire::actingAs(UserFactory::new()->create())->test(NotificationList::class);
+
+        $page->call('setScope', 'mine')->assertSet('scope', 'mine');
+        $page->call('setScope', 'everything')->assertSet('scope', '');
+    }
+
     public function test_a_member_flips_deletes_and_clears_only_their_own_notifications(): void
     {
         $user = UserFactory::new()->create();

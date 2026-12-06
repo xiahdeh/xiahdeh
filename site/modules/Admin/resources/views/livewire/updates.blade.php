@@ -1,5 +1,5 @@
 @php
-    $when = fn ($timestamp) => \Modules\Core\Support\Format::at((int) $timestamp)->format('d/m/Y H:i');
+    $when = fn ($timestamp) => \Modules\Core\Support\Format::dateTime(\Modules\Core\Support\Format::at((int) $timestamp));
     $statuses = [
         'idle' => __('No update under way.'),
         'queued' => __('Waiting for the next cron run (within a minute).'),

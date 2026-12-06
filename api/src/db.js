@@ -175,6 +175,11 @@ const MIGRATIONS = [
   ALTER TABLE scans ADD COLUMN batch TEXT;
   CREATE INDEX scans_batch ON scans (batch);
   `,
+  `
+  -- A schedule can begin at a date and time and stop at another one (milliseconds; null = no limit).
+  ALTER TABLE schedules ADD COLUMN starts_at INTEGER;
+  ALTER TABLE schedules ADD COLUMN ends_at INTEGER;
+  `,
 ];
 
 /** Runs `fn` inside a transaction; rolls back on any throw. */

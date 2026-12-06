@@ -104,6 +104,8 @@ export function toSchedule(row) {
     nextRunAt: row.next_run_at,
     lastRunAt: row.last_run_at,
     lastScanId: row.last_scan_id,
+    startsAt: row.starts_at,
+    endsAt: row.ends_at,
     createdAt: row.created_at,
   };
 }
@@ -137,10 +139,10 @@ export function normalizeSettings(input, current = null) {
 
 export function createScheduleStore({ db, now = Date.now }) {
   const q = {
-    insert: db.prepare(`INSERT INTO schedules (id, client_id, owner, name, url, host, frequency, at_time, day, month, timezone, recipients, locale, active, next_run_at, created_at)
-                        VALUES (@id, @client, @owner, @name, @url, @host, @frequency, @time, @day, @month, @timezone, @recipients, @locale, @active, @next, @created)`),
+    insert: db.prepare(`INSERT INTO schedules (id, client_id, owner, name, url, host, frequency, at_time, day, month, timezone, recipients, locale, active, starts_at, ends_at, next_run_at, created_at)
+                        VALUES (@id, @client, @owner, @name, @url, @host, @frequency, @time, @day, @month, @timezone, @recipients, @locale, @active, @startsAt, @endsAt, @next, @created)`),
     update: db.prepare(`UPDATE schedules SET name = @name, url = @url, host = @host, frequency = @frequency, at_time = @time, day = @day, month = @month,
-                        timezone = @timezone, recipients = @recipients, locale = @locale, active = @active, next_run_at = @next WHERE id = @id`),
+                        timezone = @timezone, recipients = @recipients, locale = @locale, active = @active, starts_at = @startsAt, ends_at = @endsAt, next_run_at = @next WHERE id = @id`),
     byId: db.prepare('SELECT * FROM schedules WHERE id = ?'),
     remove: db.prepare('DELETE FROM schedules WHERE id = ?'),
     due: db.prepare('SELECT * FROM schedules WHERE active = 1 AND next_run_at <= ? ORDER BY next_run_at LIMIT 20'),
@@ -150,9 +152,14 @@ export function createScheduleStore({ db, now = Date.now }) {
     hasPendingScan: db.prepare("SELECT 1 FROM scans WHERE schedule_id = ? AND status IN ('queued', 'running') LIMIT 1"),
   };
 
-  const nextFor = (settings, active, from = now()) => (active ? nextRunAt({ ...settings, atTime: settings.time }, from) : null);
-  const row = ({ settings, name, url, host, recipients, locale, active }) => ({
-    name, url, host, ...settings, recipients: JSON.stringify(recipients), locale, active: active ? 1 : 0, next: nextFor(settings, active),
+  // The first run is the first occurrence at or after the start, the last one the last occurrence at or before the end; after it, no more runs.
+  const nextFor = ({ startsAt = null, endsAt = null, ...settings }, active, from = now()) => {
+    if (!active) return null;
+    const next = nextRunAt({ ...settings, atTime: settings.time }, Math.max(from, (startsAt ?? 0) - 1));
+    return next !== null && (endsAt === null || next <= endsAt) ? next : null;
+  };
+  const row = ({ settings, name, url, host, recipients, locale, active, startsAt = null, endsAt = null }) => ({
+    name, url, host, ...settings, recipients: JSON.stringify(recipients), locale, active: active ? 1 : 0, startsAt, endsAt, next: nextFor({ ...settings, startsAt, endsAt }, active),
   });
 
   return {
@@ -169,15 +176,15 @@ export function createScheduleStore({ db, now = Date.now }) {
       return db.prepare(`SELECT * FROM schedules ${clause} ORDER BY created_at DESC`).all(...args).map(toSchedule);
     },
 
-    create({ clientId, owner = null, name, url, host, settings, recipients = [], locale = 'fr', active = true }) {
+    create({ clientId, owner = null, name, url, host, settings, recipients = [], locale = 'fr', active = true, startsAt = null, endsAt = null }) {
       const id = randomBytes(16).toString('hex');
-      q.insert.run({ id, client: clientId, owner, created: now(), ...row({ settings, name, url, host, recipients, locale, active }) });
+      q.insert.run({ id, client: clientId, owner, created: now(), ...row({ settings, name, url, host, recipients, locale, active, startsAt, endsAt }) });
       return toSchedule(q.byId.get(id));
     },
 
     /** Replaces the editable fields; the next run is recomputed from now. */
-    update(id, { name, url, host, settings, recipients, locale, active }) {
-      q.update.run({ id, ...row({ settings, name, url, host, recipients, locale, active }) });
+    update(id, { name, url, host, settings, recipients, locale, active, startsAt, endsAt }) {
+      q.update.run({ id, ...row({ settings, name, url, host, recipients, locale, active, startsAt, endsAt }) });
       return toSchedule(q.byId.get(id));
     },
 

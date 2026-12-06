@@ -13,6 +13,11 @@ document.addEventListener('alpine:init', () => {
         escape() { if (this.open) { this.open = false; if (this.$refs.trigger) { this.$refs.trigger.focus(); } } },
     }));
 
+    // The way back of a page: the previous page when there is one (the link is the fallback, e.g. after a direct visit).
+    Alpine.data('historyBack', () => ({
+        go() { if (window.history.length > 1) { window.history.back(); } else { window.location.href = this.$el.getAttribute('href'); } },
+    }));
+
     // A sub-menu inside a menu (team, language): a button that unfolds its list.
     Alpine.data('submenu', () => ({
         open: false,

@@ -14,7 +14,7 @@
                     <strong>{{ JournalSentence::for($log) }}</strong>
                     @if (($more = JournalSentence::details($log)) !== '')<span class="muted small">{{ $more }}</span>@endif
                 </div>
-                <div class="muted small">{{ $log->ip }} · <time datetime="{{ $log->created_at->toIso8601String() }}">{{ $log->created_at->format('d/m/Y H:i') }}</time></div>
+                <div class="muted small">{{ $log->ip }} · <time datetime="{{ $log->created_at->toIso8601String() }}">{{ \Modules\Core\Support\Format::dateTime($log->created_at) }}</time></div>
             </div>
         @empty
             <x-ui::empty :title="__('Nothing in the journal yet')" />

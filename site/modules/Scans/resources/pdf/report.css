@@ -22,13 +22,12 @@ ul, ol { list-style: none; }
 .cover__foot { margin-top: auto; padding-top: 6mm; border-top: 1px solid #e6e6dc; color: #52525b; font-size: 1.2rem; display: flex; justify-content: space-between; }
 .cover::after { content: ""; position: absolute; right: -40mm; top: 22mm; width: 120mm; aspect-ratio: 0.866; background: rgba(144, 212, 244, 0.28); clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); }
 
-/* Hexagon badges */
-.hex { display: inline-grid; place-items: center; width: 17mm; aspect-ratio: 0.866; background: #64748b; color: #fff; font-weight: 800; font-size: 2.6rem; line-height: 1; clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%); flex: none; }
-.hex--lg { width: 42mm; font-size: 9rem; }
-.hex--sm { width: 11mm; font-size: 1.7rem; }
-.hex--a { background: var(--grade-a); } .hex--b { background: var(--grade-b); } .hex--c { background: var(--grade-c); }
-.hex--d { background: var(--grade-d); } .hex--e { background: var(--grade-e); } .hex--f { background: var(--grade-f); } .hex--g { background: var(--grade-g); }
-.score { display: block; font-size: 1.15rem; font-weight: 700; color: #52525b; text-align: center; }
+/* Score tags: the letter and the percentage on the colour of the grade */
+.gtag { display: inline-block; flex: none; padding: 0.4mm 3mm; border-radius: 2mm; background: #64748b; color: #fff; font-weight: 800; font-size: 1.5rem; line-height: 1.5; white-space: nowrap; }
+.gtag--lg { padding: 1.5mm 7mm; border-radius: 3mm; font-size: 5.6rem; line-height: 1.2; }
+.gtag--sm { padding: 0.3mm 2.5mm; font-size: 1.2rem; font-weight: 700; }
+.gtag--a { background: var(--grade-a); } .gtag--b { background: var(--grade-b); } .gtag--c { background: var(--grade-c); }
+.gtag--d { background: var(--grade-d); } .gtag--e { background: var(--grade-e); } .gtag--f { background: var(--grade-f); } .gtag--g { background: var(--grade-g); }
 
 /* Sections */
 .eyebrow { display: block; margin-bottom: 1.5mm; color: var(--primary-dark); font-size: 1rem; font-weight: 700; letter-spacing: 0.22em; text-transform: uppercase; }
@@ -42,7 +41,6 @@ ul, ol { list-style: none; }
 .pillar__head p { font-size: 1.15rem; color: #52525b; margin-top: 1mm; }
 .sub { display: flex; justify-content: space-between; align-items: center; gap: 3mm; padding: 2mm 0; }
 .sub strong { font-size: 1.3rem; }
-.sub .score { margin-top: 0.5mm; }
 
 /* Progress */
 .evolution li { display: grid; grid-template-columns: 1fr auto auto; gap: 5mm; align-items: center; padding: 2.2mm 0; border-bottom: 1px solid #e6e6dc; break-inside: avoid; }

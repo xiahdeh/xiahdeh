@@ -24,5 +24,7 @@
     "My notifications": "Mes notifications",
     "All": "Toutes",
     "Analyses": "Analyses",
-    "When an analysis you asked for, or one of your schedules, is finished: the entry in the bell, and the report sent to your own address.": "Quand une analyse que vous avez demandée, ou l'un de vos plannings, est terminée : l'entrée dans la cloche, et le rapport envoyé à votre propre adresse."
+    "When an analysis you asked for, or one of your schedules, is finished: the entry in the bell, and the report sent to your own address.": "Quand une analyse que vous avez demandée, ou l'un de vos plannings, est terminée : l'entrée dans la cloche, et le rapport envoyé à votre propre adresse.",
+    "Back": "Retour",
+    "Filter by origin": "Filtrer par origine"
 }

@@ -1,9 +1,6 @@
 <div class="stack">
-    <div class="page__head">
-        <div class="page__title">
-            <h1>{{ __('Notifications') }}</h1>
-            <p class="page__subtitle">{{ __('What happened to your analyses, and the news of the application.') }}</p>
-        </div>
+    <div class="page__bar">
+        <x-ui::icon-button square icon="arrow-left" :label="__('Back')" :href="route('home')" x-data="historyBack" x-on:click.prevent="go" />
         <div class="row row--actions">
             @if ($unread)
                 <x-ui::icon-button square variant="primary" icon="envelope-open" :label="__('Mark all as read')" wire:click="markAllRead" />
@@ -18,9 +15,18 @@
         </div>
     </div>
 
+    <div class="page__title">
+        <h1>{{ __('Notifications') }}</h1>
+        <p class="page__subtitle">{{ __('What happened to your analyses, and the news of the application.') }}</p>
+    </div>
+
     {{-- The team's own notifications (updates, security notices) apart from the personal ones --}}
     @if ($team)
-        <x-ui::pills name="scope" :options="['' => __('All'), 'mine' => __('My notifications'), 'team' => __('Administration')]" wire:model.live="scope" />
+        <nav class="segmented segmented--tabs" aria-label="{{ __('Filter by origin') }}">
+            @foreach (['' => __('All'), 'mine' => __('My notifications'), 'team' => __('Administration')] as $key => $label)
+                <button type="button" wire:click="setScope('{{ $key }}')" @class(['is-active' => $scope === $key]) @if ($scope === $key) aria-current="true" @endif>{{ $label }}</button>
+            @endforeach
+        </nav>
     @endif
 
     <x-ui::card class="notif-list">

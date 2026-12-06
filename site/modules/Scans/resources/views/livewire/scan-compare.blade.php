@@ -1,12 +1,17 @@
 @php
+    use Modules\Scans\Domain\Support\ChartSeries;
+    use Modules\Scans\Domain\Support\Grade;
     use Modules\Scans\Domain\Support\Pillars;
 
-    $rows = [
-        'quality' => [Pillars::label('quality'), 0],
-        'responsibility' => [Pillars::label('responsibility'), 0], 'accessibility' => [Pillars::label('accessibility'), 1], 'sobriety' => [Pillars::label('sobriety'), 1],
-        'performance' => [Pillars::label('performance'), 0], 'efficiency' => [Pillars::label('efficiency'), 1], 'visibility' => [Pillars::label('visibility'), 1],
-        'security' => [Pillars::label('security'), 0], 'stability' => [Pillars::label('stability'), 1], 'conformity' => [Pillars::label('conformity'), 1],
-    ];
+    // key => [label, level]: 0 the quality, 1 a pillar, 2 a sub-pillar (bold and bigger, bold, plain: the score tag follows the text).
+    $rows = ['quality' => 0];
+    foreach (ChartSeries::PILLARS as $pillar => $subs) {
+        $rows[$pillar] = 1;
+        foreach ($subs as $sub) {
+            $rows[$sub] = 2;
+        }
+    }
+    $levels = ['quality', 'pillar', 'sub'];
 @endphp
 <div class="stack">
     <div class="page__head scans__head-back">
@@ -36,23 +41,25 @@
                         </tr>
                     </thead>
                     <tbody>
-                        @foreach ($rows as $key => [$label, $level])
+                        @foreach ($rows as $key => $level)
                             @php $base = $scans[0]['scores'][$key] ?? null; @endphp
-                            <tr @class(['scans__compare-sub' => $level === 1])>
-                                <th scope="row">{{ $label }}</th>
+                            <tr class="scans__compare-row--{{ $levels[$level] }}">
+                                <th scope="row">{{ Pillars::label($key) }}</th>
                                 @foreach ($scans as $i => $scan)
                                     @php
                                         $value = $scan['scores'][$key] ?? null;
                                         $delta = $i > 0 && $value !== null && $base !== null ? $value - $base : null;
                                     @endphp
                                     <td>
-                                        <x-scans::grade :score="$value" size="sm" />
-                                        @if ($delta !== null)
-                                            <span @class(['scans__delta', 'scans__delta--up' => $delta > 0, 'scans__delta--down' => $delta < 0, 'scans__delta--same' => $delta === 0])>
-                                                {{ $delta > 0 ? '+'.$delta : ($delta < 0 ? '−'.abs($delta) : '=') }}
-                                                <span class="sr-only">{{ $delta > 0 ? __('better') : ($delta < 0 ? __('worse') : __('Unchanged')) }}</span>
-                                            </span>
-                                        @endif
+                                        <div class="scans__cmp">
+                                            <x-scans::grade-tag :score="$value" />
+                                            @if ($delta !== null)
+                                                <span @class(['scans__delta', 'scans__delta--up' => $delta > 0, 'scans__delta--down' => $delta < 0, 'scans__delta--same' => $delta === 0])>
+                                                    {{ Grade::move($delta) }}
+                                                    <span class="sr-only">{{ $delta > 0 ? __('better') : ($delta < 0 ? __('worse') : __('Unchanged')) }}</span>
+                                                </span>
+                                            @endif
+                                        </div>
                                     </td>
                                 @endforeach
                             </tr>

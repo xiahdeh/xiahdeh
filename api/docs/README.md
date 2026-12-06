@@ -110,7 +110,7 @@ Le rapport (`tools`) contient `pagespeedinsights`, `securityheaders`, `ecoindex`
   en attente ou en cours, relances comprises) : sur le dernier événement de la liste `batchOpen` vaut 0, c'est le moment d'envoyer **un seul** message pour
   toute la liste (`GET /v1/scans?batch=…` donne ses analyses). Annuler la dernière analyse en attente envoie `scan.canceled`, pour que la liste puisse se clore.
 - **Plannings** : `frequency` (`daily`, `weekly`, `monthly` — le 1er par défaut —, `yearly`), `time` (`HH:MM`, 08:00 par défaut), `day`, `month`, `timezone`
-  (`Europe/Paris` par défaut ; l'heure d'été est gérée). Toutes les 30 secondes le moteur lance les scans échus (type `schedule`, priorité sous les visiteurs et les
+  (`Europe/Paris` par défaut ; l'heure d'été est gérée), `startsAt` et `endsAt` facultatifs (millisecondes : le planning commence à la première occurrence à partir du début et s'arrête après la fin ; `nextRunAt` vaut alors `null`). Toutes les 30 secondes le moteur lance les scans échus (type `schedule`, priorité sous les visiteurs et les
   scans manuels). Un planning dont le scan précédent attend encore est sauté pour ce tour ; un tour manqué pendant un arrêt est rattrapé une seule fois. Les scans
   d'un site sous planning actif ne sont jamais purgés.
 - **Annulation** : un scan en file ou en cours passe à `canceled` (il reste dans la liste) ; s'il tournait, son navigateur est fermé aussitôt. Supprimer un scan en

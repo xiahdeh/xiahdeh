@@ -6,7 +6,7 @@
     $key = fn (array $p) => $p['id'] ?? $p['token'] ?? null;
     $links = collect($history)->mapWithKeys(fn ($p) => [$key($p) => \Modules\Scans\Domain\Support\SeriesLink::to($p, $mode, $query)])->all();
     // "5 Nov – 5 Dec 2026": the year once when both dates are in the same one, so the label fits on one line between the arrows.
-    $rangeLabel = $window ? (($window['from']->format('Y') === $window['to']->format('Y') ? Format::date($window['from'], 'j M') : Format::date($window['from'], 'j M Y')).' – '.Format::date($window['to'], 'j M Y')) : '';
+    $rangeLabel = $window ? (Format::shortDate($window['from']).' – '.Format::shortDate($window['to'])) : '';
     $periods = ['1w' => __('1 week'), '1m' => __('1 month'), '3m' => __('3 months'), '6m' => __('6 months'), '9m' => __('9 months'), '1y' => __('1 year'), ChartWindow::CUSTOM => __('Customize')];
 @endphp
 <x-ui::card :title="__('Analysis history')" icon="arrow-trending-up">

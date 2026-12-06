@@ -3,6 +3,24 @@
 Versions au format `YYYY.MM.DD[.n]`. Le moteur (`api/`) suit `api/package.json` ; le site (`site/`) affiche la date de son dernier fichier modifié.
 L'historique d'avant le redémarrage est dans `BACKUP/CHANGELOG.md` (versions jusqu'à 2026.11.17.5, plugin WordPress compris).
 
+## 2026.12.06.2 — Scores en tags partout, plannings avec début et fin, renvoi du dernier e-mail, dates jj/mm/aaaa
+
+### API (`api/`, version `2026.12.06.2`)
+- **Un planning peut avoir un début et une fin** (`startsAt`, `endsAt`, millisecondes, facultatifs) : la première analyse est la première occurrence à partir du début, plus aucune après la fin (`invalid_start` / `invalid_end` si la date est hors 2020–2100 ou si la fin n'est pas après le début). Migration automatique ; contrat et `docs/` mis à jour, tests ajoutés.
+
+### Site (`site/`, version `2026.12.06.2`)
+- **Plus d'hexagones : un score est toujours un tag** (lettre • pourcentage), dans la page, le PDF et les e-mails ; sa taille et sa graisse suivent le texte à côté. « Note » devient **« Score »** partout.
+- **Détails de l'analyse** : tags à droite des noms (qualité, piliers, sous-piliers) avec les flèches conservées ; sur tablette et mobile la toile garde les noms de rubriques (texte réduit) ; mêmes règles dans l'infobulle de l'historique, émoji collé au nom sans retour à la ligne.
+- **Modale d'un sous-pilier** : tag de score à droite du nom de l'outil, anneau à gauche et plus grand avec sa légende à sa droite, bulles de comptage en couleur primaire / texte blanc. **Panneau d'une règle** : chaque élément concerné est dans son propre bloc.
+- **Comparatif** : noms alignés à gauche sans indentation, sans retour à la ligne avec l'émoji, adresses centrées, flèche de retour comme les autres pages, variation (`+4%`, `−3%`) à droite du tag, cellules plus serrées sous 478 px.
+- **Dates en jj/mm/aaaa** (mm/jj/aaaa en anglais) partout, par `Format::shortDate/dateTime/shortDay` ; **toute variation porte un « % »** (comparatif, historique, e-mails, PDF).
+- **Listes cochables** (analyses, plannings) : un clic sur la ligne coche, un clic sur l'adresse ouvre l'analyse.
+- **Planification** : début et fin à partir d'une date + heure (Paris) ; plus de case « active » à la création (active d'office), bascule Activer / Désactiver à la modification ; champ des destinataires resserré ; Enregistrer / Annuler à 50 % sur tablette et mobile, Annuler en rouge ; barre de sélection : « Lancer maintenant » (éclair) en premier ; icône Modifier juste avant Supprimer. **Nouveau : renvoyer le dernier e-mail** d'un planning (ou de plusieurs d'un coup), 30 envois par heure et par compte.
+- **Connexion** : titres, textes et Turnstile centrés. **Notifications** : bouton retour (page précédente) tout en haut avec les icônes d'action, filtre en onglets comme la liste des analyses. Champs de formulaire : un texte d'aide voisin n'étire plus le champ d'à côté.
+
+### Infra
+- Audit du jour (npm, composer, système, ssh, pare-feu, conteneurs, certificat, disque) : rien à monter, tout est sain ; image la plus ancienne reconstruite au déploiement (`build --pull`).
+
 ## 2026.12.06.1 — Descriptions d'outils de la v1
 
 ### API (`api/`, version `2026.12.06.1`)

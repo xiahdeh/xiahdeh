@@ -90,6 +90,25 @@ test('planificateur : lance le scan dû avec ses destinataires, puis programme l
   assert.equal(store.list().total, 1, 'une seule fois');
 });
 
+test('planning : commence à une date et finit à une autre', () => {
+  let t = at('2026-12-10T05:00:00Z');
+  const { schedules, scheduler, store, add } = setup(() => t);
+  const schedule = add({ startsAt: at('2026-12-20T07:00:00Z'), endsAt: at('2026-12-22T07:00:00Z') });
+  assert.equal(schedule.nextRunAt, at('2026-12-20T07:00:00Z'), 'la première occurrence à partir du début, pas demain');
+  assert.deepEqual([schedule.startsAt, schedule.endsAt], [at('2026-12-20T07:00:00Z'), at('2026-12-22T07:00:00Z')]);
+
+  t = at('2026-12-21T07:00:05Z');
+  scheduler.tick();
+  assert.equal(schedules.getById(schedule.id).nextRunAt, at('2026-12-22T07:00:00Z'), 'la dernière occurrence est celle de la fin');
+  t = at('2026-12-22T07:00:05Z');
+  scheduler.tick();
+  assert.equal(schedules.getById(schedule.id).nextRunAt, null, 'plus rien après la fin');
+  assert.equal(store.list().total, 1, 'le scan de la veille attendait encore : ce tour est sauté, sans repartir après la fin');
+
+  const open = schedules.update(schedule.id, { ...schedules.getById(schedule.id), settings: normalizeSettings({ frequency: 'daily' }).settings, startsAt: null, endsAt: null });
+  assert.notEqual(open.nextRunAt, null, 'sans limites le planning repart');
+});
+
 test('planificateur : un scan encore en attente du même planning n\'est pas doublé', () => {
   let t = at('2026-12-10T05:00:00Z');
   const { scheduler, store, schedules, add } = setup(() => t);

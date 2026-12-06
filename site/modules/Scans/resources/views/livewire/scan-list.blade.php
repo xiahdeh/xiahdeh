@@ -87,17 +87,17 @@
                 $pinned = (bool) ($scan['pinned'] ?? false);
             @endphp
             <div class="scans__item" wire:key="scan-{{ $scan['id'] }}">
-                <input type="checkbox" class="scans__check" value="{{ $scan['id'] }}" wire:model.live="selected" aria-label="{{ __('Select :site', ['site' => $scan['host']]) }}">
-                <a class="scans__row-link" href="{{ route('scans.show', ['id' => $scan['id']]) }}" wire:navigate.hover>
+                <input type="checkbox" class="scans__check" id="sel-{{ $scan['id'] }}" value="{{ $scan['id'] }}" wire:model.live="selected" aria-label="{{ __('Select :site', ['site' => $scan['host']]) }}">
+                <label class="scans__row-link" for="sel-{{ $scan['id'] }}">
                     <span class="scans__row-main">
                         <span class="scans__row-title">
                             <x-scans::status-dot :scan="$scan" />
-                            <strong>{{ $scan['host'] }}</strong>
+                            <strong><a class="scans__host" href="{{ route('scans.show', ['id' => $scan['id']]) }}" wire:navigate.hover>{{ $scan['host'] }}</a></strong>
                             @if ($running)<span class="muted small">{{ (int) ($scan['progress'] ?? 0) }} %</span>@endif
                         </span>
                         <x-scans::scan-tags :tags="\Modules\Scans\Domain\Support\ScanTags::for($scan, true, $names[$scan['owner'] ?? ''] ?? null, null, isset($scan['scores']['quality']) ? (int) $scan['scores']['quality'] : null)" />
                     </span>
-                </a>
+                </label>
                 <span class="scans__row-actions">
                     <x-ui::icon-button variant="star" icon="star" :solid="$pinned" :active="$pinned" :label="$pinned ? __('Remove from favourites') : __('Add to favourites')" wire:click="pin('{{ $scan['id'] }}', {{ $pinned ? 'false' : 'true' }})" />
                     @if ($running)
