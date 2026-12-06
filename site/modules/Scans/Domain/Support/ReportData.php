@@ -33,12 +33,12 @@ final class ReportData
     public static function toolInfo(string $tool): array
     {
         return match ($tool) {
-            'axe' => ['name' => 'Axe', 'url' => 'https://www.deque.com/axe/', 'text' => __('Automatic accessibility tester: it spots contrast, form, structure and ARIA problems against WCAG and RGAA.')],
-            'pagespeed' => ['name' => 'PageSpeed Insights', 'url' => 'https://pagespeed.web.dev/', 'text' => __('Google’s tool to measure the speed, accessibility, good practices and search visibility of a page, from real users and simulated tests.')],
+            'axe' => ['name' => 'Axe', 'url' => 'https://www.deque.com/axe/', 'text' => __('Automated accessibility analysis tool that quickly detects many compliance problems on a web page. It analyses the code of a page and reports in particular errors linked to contrast, forms, content structure or ARIA attributes, based on the WCAG and RGAA standards.')],
+            'pagespeed' => ['name' => 'PageSpeed Insights', 'url' => 'https://pagespeed.web.dev/', 'text' => __('Analysis tool that evaluates the performance, accessibility, good practices and search visibility of a web page. It combines real user data and simulated tests to identify the elements that slow down loading or degrade the user experience.')],
             'ecoindex' => ['name' => 'EcoIndex', 'url' => 'https://www.ecoindex.fr/', 'text' => __('Estimates the environmental impact of a page from its size, its number of elements and its requests: water and greenhouse gases per visit.')],
             'securityheaders' => ['name' => __('Security headers'), 'url' => 'https://securityheaders.com/', 'text' => __('The protections a site asks the browser to apply to its visitors, sent by the server in its HTTP headers.')],
             'greenit' => ['name' => 'GreenIT', 'url' => 'https://rweb.greenit.fr/', 'text' => __('Best practices of the Référentiel Web Écoresponsable (rweb.greenit.fr, CC BY-SA). Only the ones a public page can show are checked.')],
-            default => ['name' => 'Opquast', 'url' => 'https://www.opquast.com/', 'text' => __('Web quality checklist (opquast.com, CC BY-SA). The rules that need a reading of the content are judged by an AI (Gemini) and may be wrong.')],
+            default => ['name' => 'Opquast', 'url' => 'https://www.opquast.com/', 'text' => __('Web quality standard of 245 rules covering accessibility, performance, security, search visibility, eco-design and data protection. Based on verifiable, universal good practices, it helps to analyse and improve the overall quality of a website throughout its life cycle.')],
         };
     }
 

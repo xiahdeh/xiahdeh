@@ -1,6 +1,6 @@
 {
   "name": "xiahdeh-scan-engine",
-  "version": "2026.12.06",
+  "version": "2026.12.06.1",
   "description": "XIAHDEH Scan v2 — moteur d'audit (VPS)",
   "private": true,
   "type": "module",

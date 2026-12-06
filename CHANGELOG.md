@@ -3,6 +3,16 @@
 Versions au format `YYYY.MM.DD[.n]`. Le moteur (`api/`) suit `api/package.json` ; le site (`site/`) affiche la date de son dernier fichier modifié.
 L'historique d'avant le redémarrage est dans `BACKUP/CHANGELOG.md` (versions jusqu'à 2026.11.17.5, plugin WordPress compris).
 
+## 2026.12.06.1 — Descriptions d'outils de la v1
+
+### API (`api/`, version `2026.12.06.1`)
+- Aucun changement de contrat (numéro de version aligné sur le site).
+
+### Site (`site/`, version `2026.12.06.1`)
+- **Descriptions des outils reprises de la v1** (Axe, PageSpeed Insights, Opquast) dans le panneau d'outil et le PDF, mot pour mot. EcoIndex, GreenIT et les en-têtes de sécurité gardent leur texte actuel : la v1 n'en affichait pas.
+
+### Infra
+- Rien à signaler (audit du jour déjà fait : tout est à jour et sain).
 ## 2026.12.06 — Plan d'action en frise, e-mails refaits comme la page, vue simplifiée
 
 ### API (`api/`, version `2026.12.06`)
